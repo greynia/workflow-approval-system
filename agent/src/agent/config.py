@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     )
 
     # Backend
-    backend_base_url: str = "http://localhost:8080"
+    backend_base_url: str = "http://localhost:8081"
     agent_email: str = "ai-agent@system.local"
     agent_password: str = ""
     agent_preferred_locale: str = "en"  # en | zh-TW
