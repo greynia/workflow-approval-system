@@ -15,6 +15,8 @@ import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+from .config import get_settings
+
 MCP_SERVER_NAME = "workflow"
 
 # The agent's whole action surface. Anything not listed here is not offered to it.
@@ -22,12 +24,24 @@ AGENT_TOOL_NAMES = ("get_request_context", "search_policy")
 
 
 def mcp_connections() -> dict:
-    """How to start the MCP server: same interpreter, stdio transport."""
+    """How to start the MCP server: same interpreter, stdio transport.
+
+    The MCP client does not pass on our environment, so the backend settings are handed over
+    explicitly. The model's API key is not among them: the server has no use for it.
+    """
+    settings = get_settings()
     return {
         MCP_SERVER_NAME: {
             "command": sys.executable,
             "args": ["-m", "agent.mcp_server"],
             "transport": "stdio",
+            "env": {
+                "BACKEND_BASE_URL": settings.backend_base_url,
+                "AGENT_EMAIL": settings.agent_email,
+                "AGENT_PASSWORD": settings.agent_password,
+                "AGENT_PREFERRED_LOCALE": settings.agent_preferred_locale,
+                "REQUEST_TIMEOUT_SECONDS": str(settings.request_timeout_seconds),
+            },
         }
     }
 

@@ -6,7 +6,10 @@
 FROM ghcr.io/astral-sh/uv:python3.11-bookworm-slim
 WORKDIR /app
 
-ENV UV_COMPILE_BYTECODE=1 \
+# uv is only used to build the image. The runtime user has no home directory for
+# uv's cache, so the container starts the virtualenv's python directly.
+ENV PATH="/app/.venv/bin:$PATH" \
+    UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
     PYTHONUNBUFFERED=1
 
@@ -22,10 +25,8 @@ RUN useradd --system --uid 1001 --no-create-home agent \
  && chown -R agent:agent /app
 USER agent
 
-# Head A: the governed FastMCP server, which speaks stdio and is the part that
-# actually works today. run_review (Head B) is deliberately not the entrypoint —
-# graph.py still raises NotImplementedError.
-#
-# stdio means the container needs an attached stdin:
+# Default: the governed MCP server. It speaks stdio, so it needs an attached stdin:
 #   docker run --rm -i -e AGENT_PASSWORD=... -e BACKEND_BASE_URL=... <image>
-CMD ["uv", "run", "--no-sync", "python", "-m", "agent.mcp_server"]
+# A single review (also needs GEMINI_API_KEY):
+#   docker run --rm -e ... <image> python -m agent.run_review --request-id 1
+CMD ["python", "-m", "agent.mcp_server"]
