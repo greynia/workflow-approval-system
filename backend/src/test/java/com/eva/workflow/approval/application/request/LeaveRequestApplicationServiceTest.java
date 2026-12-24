@@ -4,11 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -81,7 +84,11 @@ class LeaveRequestApplicationServiceTest {
 
     @BeforeEach
     void setUp() {
-        leaveRequestApplicationService = new LeaveRequestApplicationService(
+        leaveRequestApplicationService = serviceAt(Instant.parse("2026-04-01T00:00:00Z"));
+    }
+
+    private LeaveRequestApplicationService serviceAt(Instant now) {
+        return new LeaveRequestApplicationService(
                 leaveRequestRepository,
                 employeeRepository,
                 approvalStepRepository,
@@ -93,7 +100,9 @@ class LeaveRequestApplicationServiceTest {
                 approvalFlowEngine,
                 leaveQuotaEngine,
                 leaveBalanceService,
-                applicationEventPublisher
+                new RecallSettlementCalculator(leaveQuotaEngine),
+                applicationEventPublisher,
+                Clock.fixed(now, ZoneOffset.UTC)
         );
     }
 
@@ -116,7 +125,7 @@ class LeaveRequestApplicationServiceTest {
 
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(applicant));
         when(employeeRepository.findById(6L)).thenReturn(Optional.of(deputy));
-        when(leaveQuotaEngine.calculateDurationMinutes(7L, startTime, endTime)).thenReturn(1440);
+        when(leaveQuotaEngine.calculateMinutesByYear(7L, startTime, endTime)).thenReturn(Map.of(2026, 1440));
         when(leaveRequestRepository.existsOverlappingLeave(7L, startTime, endTime, List.of(RequestStatus.APPROVED, RequestStatus.PENDING)))
                 .thenReturn(false);
         when(leaveRequestRepository.existsOverlappingLeave(6L, startTime, endTime, List.of(RequestStatus.APPROVED, RequestStatus.PENDING)))
@@ -170,7 +179,7 @@ class LeaveRequestApplicationServiceTest {
 
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(applicant));
         when(employeeRepository.findById(6L)).thenReturn(Optional.of(deputy));
-        when(leaveQuotaEngine.calculateDurationMinutes(7L, startTime, endTime)).thenReturn(1440);
+        when(leaveQuotaEngine.calculateMinutesByYear(7L, startTime, endTime)).thenReturn(Map.of(2026, 1440));
         when(leaveRequestRepository.existsOverlappingLeave(7L, startTime, endTime, List.of(RequestStatus.APPROVED, RequestStatus.PENDING)))
                 .thenReturn(false);
         when(leaveRequestRepository.existsOverlappingLeave(6L, startTime, endTime, List.of(RequestStatus.APPROVED, RequestStatus.PENDING)))
@@ -191,7 +200,7 @@ class LeaveRequestApplicationServiceTest {
         EmployeeEntity applicant = employee(7L, true);
 
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(applicant));
-        when(leaveQuotaEngine.calculateDurationMinutes(7L, startTime, endTime)).thenReturn(480);
+        when(leaveQuotaEngine.calculateMinutesByYear(7L, startTime, endTime)).thenReturn(Map.of(2026, 480));
         when(leaveRequestRepository.existsOverlappingLeave(7L, startTime, endTime, List.of(RequestStatus.APPROVED, RequestStatus.PENDING)))
                 .thenReturn(true);
 
@@ -210,7 +219,7 @@ class LeaveRequestApplicationServiceTest {
         EmployeeEntity applicant = employee(7L, true);
 
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(applicant));
-        when(leaveQuotaEngine.calculateDurationMinutes(7L, startTime, endTime)).thenReturn(480);
+        when(leaveQuotaEngine.calculateMinutesByYear(7L, startTime, endTime)).thenReturn(Map.of(2026, 480));
         when(leaveRequestRepository.existsOverlappingLeave(7L, startTime, endTime, List.of(RequestStatus.APPROVED, RequestStatus.PENDING)))
                 .thenReturn(false);
 
@@ -284,6 +293,26 @@ class LeaveRequestApplicationServiceTest {
     }
 
     @Test
+    void recallRequest_rejectsOnceTheLeaveHasEndedInTaipeiTime() {
+        AuthenticatedEmployee applicantPrincipal = new AuthenticatedEmployee(7L, "user@example.com", "User", UserRole.EMPLOYEE, java.util.List.of());
+        LocalDateTime startTime = LocalDateTime.of(2026, 6, 1, 9, 0);
+        LocalDateTime endTime = LocalDateTime.of(2026, 6, 1, 18, 0);
+        LeaveRequestEntity leaveRequest = leaveRequest(20L, employee(7L, true), employee(6L, true), 480, startTime, endTime);
+        leaveRequest.updateStatus(RequestStatus.APPROVED);
+        when(leaveRequestRepository.findById(20L)).thenReturn(Optional.of(leaveRequest));
+        when(leaveQuotaEngine.calculateElapsedMinutesByYear(7L, startTime, endTime)).thenReturn(Map.of(2026, 480));
+
+        // 10:00 UTC is 18:00 in Taipei: the leave has just ended there, though not by a UTC reading.
+        LeaveRequestApplicationService service = serviceAt(Instant.parse("2026-06-01T10:00:00Z"));
+
+        assertThatThrownBy(() -> service.recallRequest(applicantPrincipal, 20L, "reason"))
+                .isInstanceOf(BadRequestApplicationException.class)
+                .hasMessageContaining("already ended");
+        assertThat(leaveRequest.getStatus()).isEqualTo(RequestStatus.APPROVED);
+        verify(approvalStepRepository, never()).save(any(ApprovalStepEntity.class));
+    }
+
+    @Test
     void recallRequest_rejectsWhenNotApplicant() {
         AuthenticatedEmployee other = new AuthenticatedEmployee(99L, "other@example.com", "Other", UserRole.EMPLOYEE, java.util.List.of());
         EmployeeEntity applicant = employee(7L, true);
@@ -329,7 +358,7 @@ class LeaveRequestApplicationServiceTest {
                 LeaveType.ANNUAL,
                 startTime,
                 endTime,
-                durationMinutes,
+                Map.of(startTime.getYear(), durationMinutes),
                 "Family trip",
                 RequestStatus.PENDING
         );

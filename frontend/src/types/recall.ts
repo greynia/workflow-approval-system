@@ -7,6 +7,7 @@ export interface PendingRecall {
   applicantName: string;
   leaveType: LeaveType;
   durationMinutes: number;
+  refundMinutes: number;
   startTime: string;
   endTime: string;
   recallReason: string;

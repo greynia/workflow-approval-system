@@ -4,6 +4,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -285,6 +286,38 @@ class ApprovalIntegrationTest {
                         .cookie(departmentManagerCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.approvalSteps[*].approverId", contains(8, 1, 3)));
+    }
+
+    @Test
+    void finishedLeaveCannotBeRecalled() throws Exception {
+        Cookie employeeCookie = loginAndGetCookie("huang.yating@example.com", "password123");
+        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "FrontendDev123!");
+        Cookie managerCookie = loginAndGetCookie("zhang.meiling@example.com", "BackendLead123!");
+
+        Long requestId = createRequest(employeeCookie, requestBody(
+                "SICK",
+                "2026-01-12T09:00:00",
+                "2026-01-12T18:00:00",
+                "Flu",
+                6
+        ));
+        approve(deputyCookie, getPendingStepId(deputyCookie, requestId), "deputy ok");
+        approve(managerCookie, getPendingStepId(managerCookie, requestId), "manager ok");
+
+        mockMvc.perform(patch("/api/requests/{id}/recall", requestId)
+                        .cookie(employeeCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "reason": "want the day back"
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/requests/{id}", requestId)
+                        .cookie(employeeCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"));
     }
 
     @Test

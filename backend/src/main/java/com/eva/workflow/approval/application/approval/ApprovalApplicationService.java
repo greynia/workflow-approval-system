@@ -16,6 +16,7 @@ import com.eva.workflow.approval.application.exception.ResourceNotFoundApplicati
 import com.eva.workflow.approval.application.request.LeaveBalanceService;
 import com.eva.workflow.approval.common.AuditEntityTypes;
 import com.eva.workflow.approval.common.enums.ActionType;
+import com.eva.workflow.approval.common.enums.ApprovalStepType;
 import com.eva.workflow.approval.common.enums.RequestStatus;
 import com.eva.workflow.approval.common.enums.StepStatus;
 import com.eva.workflow.approval.infrastructure.persistence.jpa.entity.ApprovalActionEntity;
@@ -81,8 +82,7 @@ public class ApprovalApplicationService {
             leaveBalanceService.refundBalance(
                     leaveRequest.getApplicant().getId(),
                     leaveRequest.getType(),
-                    leaveRequest.getStartTime().getYear(),
-                    leaveRequest.getDurationMinutes()
+                    leaveRequest.getMinutesByYear()
             );
         }
 
@@ -109,6 +109,9 @@ public class ApprovalApplicationService {
     ) {
         if (!step.getApprover().getId().equals(authenticatedEmployee.employeeId())) {
             throw new ForbiddenApplicationException("You are not allowed to process this approval step");
+        }
+        if (ApprovalStepType.RECALL.equals(step.getStepType())) {
+            throw new BadRequestApplicationException("Recall steps must be processed as a recall");
         }
         if (!StepStatus.PENDING.equals(step.getStatus())) {
             throw new BadRequestApplicationException("Approval step has already been processed");

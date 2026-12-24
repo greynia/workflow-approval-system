@@ -5,7 +5,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,8 +30,31 @@ public class LeaveQuotaEngine {
 
     @Transactional(readOnly = true)
     public int calculateDurationMinutes(Long employeeId, LocalDateTime startTime, LocalDateTime endTime) {
+        return totalMinutes(calculateMinutesByYear(employeeId, startTime, endTime));
+    }
+
+    /** Working minutes of a leave request, split by the calendar year each day falls in. */
+    @Transactional(readOnly = true)
+    public Map<Integer, Integer> calculateMinutesByYear(Long employeeId, LocalDateTime startTime, LocalDateTime endTime) {
         validateRequestWindow(startTime, endTime);
 
+        Map<Integer, Integer> minutesByYear = sumWorkingMinutesByYear(employeeId, startTime, endTime);
+
+        int totalMinutes = totalMinutes(minutesByYear);
+        if (totalMinutes < MINIMUM_UNIT_MINUTES || totalMinutes % MINIMUM_UNIT_MINUTES != 0) {
+            throw new BadRequestApplicationException("INVALID_DURATION_UNIT");
+        }
+
+        return minutesByYear;
+    }
+
+    /** Working minutes of a leave already used up at {@code until}; empty if it has not started. */
+    @Transactional(readOnly = true)
+    public Map<Integer, Integer> calculateElapsedMinutesByYear(Long employeeId, LocalDateTime startTime, LocalDateTime until) {
+        return until.isAfter(startTime) ? sumWorkingMinutesByYear(employeeId, startTime, until) : Map.of();
+    }
+
+    private Map<Integer, Integer> sumWorkingMinutesByYear(Long employeeId, LocalDateTime startTime, LocalDateTime endTime) {
         CompanyWorkScheduleEntity companySchedule = companyWorkScheduleService.getEffectiveSchedule(startTime.toLocalDate());
 
         EmployeeScheduleEntity employeeSchedule = employeeScheduleService.getActiveSchedule(employeeId, startTime.toLocalDate());
@@ -39,7 +64,7 @@ public class LeaveQuotaEngine {
 
         Set<LocalDate> holidays = holidayCalendarService.getHolidayDatesBetween(startTime.toLocalDate(), endTime.toLocalDate());
 
-        int totalMinutes = 0;
+        Map<Integer, Integer> minutesByYear = new TreeMap<>();
         for (LocalDate currentDate = startTime.toLocalDate();
              !currentDate.isAfter(endTime.toLocalDate());
              currentDate = currentDate.plusDays(1)) {
@@ -56,20 +81,22 @@ public class LeaveQuotaEngine {
                 continue;
             }
 
-            totalMinutes += (int) ChronoUnit.MINUTES.between(effectiveStart, effectiveEnd);
-            totalMinutes -= overlapMinutes(
+            int workingMinutes = (int) ChronoUnit.MINUTES.between(effectiveStart, effectiveEnd) - overlapMinutes(
                     effectiveStart,
                     effectiveEnd,
                     currentDate.atTime(companySchedule.getLunchStart()),
                     currentDate.atTime(companySchedule.getLunchEnd())
             );
+            if (workingMinutes > 0) {
+                minutesByYear.merge(currentDate.getYear(), workingMinutes, Integer::sum);
+            }
         }
 
-        if (totalMinutes < MINIMUM_UNIT_MINUTES || totalMinutes % MINIMUM_UNIT_MINUTES != 0) {
-            throw new BadRequestApplicationException("INVALID_DURATION_UNIT");
-        }
+        return minutesByYear;
+    }
 
-        return totalMinutes;
+    private int totalMinutes(Map<Integer, Integer> minutesByYear) {
+        return minutesByYear.values().stream().mapToInt(Integer::intValue).sum();
     }
 
     private void validateRequestWindow(LocalDateTime startTime, LocalDateTime endTime) {

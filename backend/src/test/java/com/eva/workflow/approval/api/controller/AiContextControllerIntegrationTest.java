@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -160,7 +161,7 @@ class AiContextControllerIntegrationTest {
 
         LocalDateTime start = LocalDateTime.of(2099, 1, 1, 9, 0).plusDays(seedDayOffset++);
         LeaveRequestEntity request = LeaveRequestEntity.create(
-                applicant, null, LeaveType.ANNUAL, start, start.plusHours(8), 480,
+                applicant, null, LeaveType.ANNUAL, start, start.plusHours(8), Map.of(2099, 480),
                 "AI context IT seed", RequestStatus.PENDING
         );
         LeaveRequestEntity saved = leaveRequestRepository.save(request);
@@ -177,7 +178,7 @@ class AiContextControllerIntegrationTest {
 
         LocalDateTime start = LocalDateTime.of(2099, 6, 1, 9, 0).plusDays(seedDayOffset++);
         LeaveRequestEntity request = LeaveRequestEntity.create(
-                applicant, null, LeaveType.PERSONAL, start, start.plusDays(4), 2880,
+                applicant, null, LeaveType.PERSONAL, start, start.plusDays(4), Map.of(2099, 2880),
                 "AI rule eval IT seed", RequestStatus.PENDING
         );
         return leaveRequestRepository.save(request).getId();

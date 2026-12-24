@@ -11,6 +11,7 @@ public record PendingRecallResponse(
         String applicantName,
         LeaveType leaveType,
         Integer durationMinutes,
+        Integer refundMinutes,
         LocalDateTime startTime,
         LocalDateTime endTime,
         String recallReason

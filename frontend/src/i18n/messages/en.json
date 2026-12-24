@@ -290,7 +290,7 @@
       },
       "RecallButton": "Apply for Recall",
       "RecallConfirmTitle": "Apply for Leave Recall",
-      "RecallConfirmDesc": "Your direct manager will review this recall request. Quota will be refunded upon approval.",
+      "RecallConfirmDesc": "A manager will review this recall request. Quota is refunded only once it is approved; if the leave has already started, only the part not yet taken is refunded.",
       "RecallReasonLabel": "Recall Reason",
       "RecallReasonPlaceholder": "Please state the reason for recall (required)",
       "RecallSuccess": "Recall request submitted, awaiting manager review",
@@ -324,7 +324,8 @@
     },
     "ApproveDialog": {
       "Title": "Confirm Recall Approval",
-      "Description": "Upon approval, the leave quota will be refunded and the original request will be cancelled.",
+      "Description": "Only leave not yet taken is refunded. If the leave has not started, the request is cancelled; if it has, the request is shortened to the time actually taken.",
+      "Refund": "{duration} will be refunded",
       "Confirm": "Confirm Approval",
       "Cancel": "Cancel"
     },

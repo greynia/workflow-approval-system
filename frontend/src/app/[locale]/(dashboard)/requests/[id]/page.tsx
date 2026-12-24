@@ -41,6 +41,10 @@ function formatDate(date: string): string {
   return new Date(date).toLocaleString();
 }
 
+function hasEnded(endTime: string): boolean {
+  return new Date(endTime).getTime() <= Date.now();
+}
+
 export default function RequestDetailPage() {
   const params = useParams<{ id: string }>();
   const t = useTranslations("Requests.Detail");
@@ -52,7 +56,8 @@ export default function RequestDetailPage() {
   const backHref = isRecallContext ? "/recalls" : isApprovalContext ? "/approvals" : "/requests";
   const backLabel = isRecallContext ? t("BackToRecalls") : isApprovalContext ? t("BackToApprovals") : t("BackToRequests");
   const { user } = useAuth();
-  const toast = useToastStore();
+  const showSuccessToast = useToastStore((state) => state.success);
+  const showErrorToast = useToastStore((state) => state.error);
   const queryClient = useQueryClient();
   const canViewAiReview = useAuthority(user?.permissions ?? [], ["approval.view"]);
   const [showRecallDialog, setShowRecallDialog] = useState(false);
@@ -70,12 +75,12 @@ export default function RequestDetailPage() {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["requests", variables.id] });
       queryClient.invalidateQueries({ queryKey: ["requests"] });
-      toast.success(t("RecallSuccess"));
+      showSuccessToast(t("RecallSuccess"));
       setShowRecallDialog(false);
       setRecallReason("");
     },
     onError: () => {
-      toast.error(t("RecallError"));
+      showErrorToast(t("RecallError"));
     },
   });
 
@@ -112,7 +117,7 @@ export default function RequestDetailPage() {
   }
 
   const isOwnRequest = data.applicantId === user?.employeeId;
-  const canRecall = data.status === "APPROVED" && isOwnRequest;
+  const canRecall = data.status === "APPROVED" && isOwnRequest && !hasEnded(data.endTime);
   const isPendingRecall = data.status === "PENDING_RECALL";
 
   return (

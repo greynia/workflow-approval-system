@@ -1,5 +1,6 @@
 package com.eva.workflow.approval.application.request;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -66,14 +67,17 @@ public class LeaveRequestApplicationService {
     private final ApprovalFlowEngine approvalFlowEngine;
     private final LeaveQuotaEngine leaveQuotaEngine;
     private final LeaveBalanceService leaveBalanceService;
+    private final RecallSettlementCalculator recallSettlementCalculator;
     private final ApplicationEventPublisher applicationEventPublisher;
+    private final Clock clock;
 
     @Transactional
     public LeaveRequestDetailResponse createRequest(AuthenticatedEmployee authenticatedEmployee, CreateLeaveRequest request) {
         validateCreateRequest(request);
 
         EmployeeEntity applicant = findActiveEmployee(authenticatedEmployee.employeeId(), "Applicant not found");
-        int durationMinutes = leaveQuotaEngine.calculateDurationMinutes(applicant.getId(), request.startTime(), request.endTime());
+        Map<Integer, Integer> minutesByYear = leaveQuotaEngine.calculateMinutesByYear(
+                applicant.getId(), request.startTime(), request.endTime());
         validateApplicantHasNoOverlappingLeave(applicant.getId(), request.startTime(), request.endTime());
         EmployeeEntity deputy = resolveDeputy(request.deputyId(), applicant.getId(), request.startTime(), request.endTime());
 
@@ -81,8 +85,7 @@ public class LeaveRequestApplicationService {
                 applicant.getId(),
                 applicant.getHireDate(),
                 request.type(),
-                request.startTime().getYear(),
-                durationMinutes
+                minutesByYear
         );
 
         LeaveRequestEntity saved = leaveRequestRepository.save(LeaveRequestEntity.create(
@@ -91,7 +94,7 @@ public class LeaveRequestApplicationService {
                 request.type(),
                 request.startTime(),
                 request.endTime(),
-                durationMinutes,
+                minutesByYear,
                 request.reason(),
                 RequestStatus.PENDING
         ));
@@ -212,8 +215,7 @@ public class LeaveRequestApplicationService {
         leaveBalanceService.refundBalance(
                 leaveRequest.getApplicant().getId(),
                 leaveRequest.getType(),
-                leaveRequest.getStartTime().getYear(),
-                leaveRequest.getDurationMinutes()
+                leaveRequest.getMinutesByYear()
         );
         approvalStepRepository.findByLeaveRequestIdOrderByStepOrderAsc(requestId).stream()
                 .filter(step -> StepStatus.PENDING.equals(step.getStatus()))
@@ -236,6 +238,9 @@ public class LeaveRequestApplicationService {
         }
         if (!RequestStatus.APPROVED.equals(leaveRequest.getStatus())) {
             throw new BadRequestApplicationException("Only approved leave requests can be recalled");
+        }
+        if (recallSettlementCalculator.settle(leaveRequest, clock.instant()).nothingToRefund()) {
+            throw new BadRequestApplicationException("Leave that has already ended cannot be recalled");
         }
 
         EmployeeEntity applicant = leaveRequest.getApplicant();

@@ -3,6 +3,8 @@ package com.eva.workflow.approval.application.request;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -84,27 +86,30 @@ public class LeaveBalanceService {
     }
 
     /**
-     * 預扣假期餘額（送出申請時呼叫，PENDING 即扣）。
+     * 預扣假期餘額（送出申請時呼叫，PENDING 即扣）。跨年的假依日期分別扣各年度的額度。
      * OTHER 類別不追蹤，直接跳過。
      */
-    public void deductBalance(Long employeeId, LocalDate hireDate, LeaveType leaveType, int year, int minutes) {
+    public void deductBalance(Long employeeId, LocalDate hireDate, LeaveType leaveType, Map<Integer, Integer> minutesByYear) {
         if (leaveType == LeaveType.OTHER) return;
-        LeaveBalanceEntity balance = getOrInitBalance(employeeId, hireDate, leaveType, year);
-        if (balance.getRemainingMinutes() < minutes) {
-            throw new BadRequestApplicationException("INSUFFICIENT_LEAVE_BALANCE");
-        }
-        balance.addUsed(minutes);
+        // Always in year order, so two cross-year updates cannot deadlock on each other's rows.
+        new TreeMap<>(minutesByYear).forEach((year, minutes) -> {
+            LeaveBalanceEntity balance = getOrInitBalance(employeeId, hireDate, leaveType, year);
+            if (balance.getRemainingMinutes() < minutes) {
+                throw new BadRequestApplicationException("INSUFFICIENT_LEAVE_BALANCE");
+            }
+            balance.addUsed(minutes);
+        });
     }
 
     /**
-     * 退回假期餘額（申請被退回或取消時呼叫）。
+     * 退回假期餘額（申請被退回、取消或銷假核准時呼叫），退回當初扣除的年度。
      * 若找不到餘額紀錄（理論上不應發生）則靜默忽略。
      */
-    public void refundBalance(Long employeeId, LeaveType leaveType, int year, int minutes) {
+    public void refundBalance(Long employeeId, LeaveType leaveType, Map<Integer, Integer> minutesByYear) {
         if (leaveType == LeaveType.OTHER) return;
-        leaveBalanceRepository
+        new TreeMap<>(minutesByYear).forEach((year, minutes) -> leaveBalanceRepository
                 .findByEmployeeIdAndYearAndLeaveType(employeeId, year, leaveType)
-                .ifPresent(balance -> balance.subtractUsed(minutes));
+                .ifPresent(balance -> balance.subtractUsed(minutes)));
     }
 
     /**
@@ -128,6 +133,7 @@ public class LeaveBalanceService {
         return leaveBalanceRepository
                 .findByEmployeeIdAndYearAndLeaveType(employeeId, year, leaveType)
                 .orElseGet(() -> {
+                    // Another request may be creating the same row right now; whoever loses reads the winner's.
                     int quota = calculateQuotaMinutes(leaveType, hireDate, year);
                     leaveBalanceRepository.insertIfAbsent(employeeId, year, leaveType.name(), quota);
                     return leaveBalanceRepository.findByEmployeeIdAndYearAndLeaveType(employeeId, year, leaveType)

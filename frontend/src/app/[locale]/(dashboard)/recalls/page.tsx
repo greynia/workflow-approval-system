@@ -21,7 +21,8 @@ function formatDate(date: string): string {
 export default function RecallsPage() {
   const t = useTranslations("Recalls");
   const formatDuration = useFormatDurationAsHours();
-  const toast = useToastStore();
+  const showSuccessToast = useToastStore((state) => state.success);
+  const showErrorToast = useToastStore((state) => state.error);
   const queryClient = useQueryClient();
 
   const [approveTarget, setApproveTarget] = useState<PendingRecall | null>(null);
@@ -42,11 +43,11 @@ export default function RecallsPage() {
     mutationFn: ({ stepId }: { stepId: number }) => RecallService.approve(stepId),
     onSuccess: () => {
       invalidateAfterAction();
-      toast.success(t("ApproveSuccess"));
+      showSuccessToast(t("ApproveSuccess"));
       setApproveTarget(null);
     },
     onError: () => {
-      toast.error(t("ActionError"));
+      showErrorToast(t("ActionError"));
     },
   });
 
@@ -55,11 +56,11 @@ export default function RecallsPage() {
       RecallService.reject(stepId, { comment }),
     onSuccess: () => {
       invalidateAfterAction();
-      toast.success(t("RejectSuccess"));
+      showSuccessToast(t("RejectSuccess"));
       setRejectTarget(null);
     },
     onError: () => {
-      toast.error(t("ActionError"));
+      showErrorToast(t("ActionError"));
     },
   });
 
@@ -173,6 +174,9 @@ export default function RecallsPage() {
             <>
               {approveTarget.applicantName} — {formatDate(approveTarget.startTime)} ～{" "}
               {formatDate(approveTarget.endTime)}
+              <span className="block">
+                {t("ApproveDialog.Refund", { duration: formatDuration(approveTarget.refundMinutes) })}
+              </span>
             </>
           }
           confirmLabel={t("ApproveDialog.Confirm")}

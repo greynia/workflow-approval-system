@@ -2,11 +2,15 @@ package com.eva.workflow.approval.infrastructure.persistence.jpa.entity;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
 
 import com.eva.workflow.approval.common.enums.LeaveType;
 import com.eva.workflow.approval.common.enums.RequestStatus;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
@@ -17,6 +21,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import org.springframework.data.annotation.CreatedDate;
@@ -61,6 +66,13 @@ public class LeaveRequestEntity {
     @Column(name = "duration_minutes", nullable = false)
     private Integer durationMinutes;
 
+    /** How {@link #durationMinutes} splits over the calendar years whose balance it is charged to. */
+    @ElementCollection
+    @CollectionTable(name = "leave_request_year_minutes", joinColumns = @JoinColumn(name = "leave_request_id"))
+    @MapKeyColumn(name = "year")
+    @Column(name = "minutes", nullable = false)
+    private Map<Integer, Integer> minutesByYear = new HashMap<>();
+
     @Column
     private String reason;
 
@@ -85,7 +97,7 @@ public class LeaveRequestEntity {
             LeaveType type,
             LocalDateTime startTime,
             LocalDateTime endTime,
-            Integer durationMinutes,
+            Map<Integer, Integer> minutesByYear,
             String reason,
             RequestStatus status
     ) {
@@ -95,7 +107,7 @@ public class LeaveRequestEntity {
         entity.type = type;
         entity.startTime = startTime;
         entity.endTime = endTime;
-        entity.durationMinutes = durationMinutes;
+        entity.updateMinutesByYear(minutesByYear);
         entity.reason = reason;
         entity.status = status;
         return entity;
@@ -103,6 +115,18 @@ public class LeaveRequestEntity {
 
     public void updateStatus(RequestStatus status) {
         this.status = status;
+    }
+
+    /** Shortens a leave the employee came back from early, keeping only the part already taken. */
+    public void endEarly(LocalDateTime endTime, Map<Integer, Integer> takenMinutesByYear) {
+        this.endTime = endTime;
+        updateMinutesByYear(takenMinutesByYear);
+    }
+
+    private void updateMinutesByYear(Map<Integer, Integer> minutesByYear) {
+        this.minutesByYear.keySet().retainAll(minutesByYear.keySet());
+        this.minutesByYear.putAll(minutesByYear);
+        this.durationMinutes = minutesByYear.values().stream().mapToInt(Integer::intValue).sum();
     }
 
     public void updateRecallReason(String recallReason) {

@@ -290,7 +290,7 @@
       },
       "RecallButton": "申請銷假",
       "RecallConfirmTitle": "申請銷假",
-      "RecallConfirmDesc": "提出銷假申請後，直屬主管將審核此申請。審核通過後假期配額將自動退還。",
+      "RecallConfirmDesc": "提出銷假申請後，主管將審核此申請，核准後才會退還配額。若假期已經開始，只退還尚未休的部分。",
       "RecallReasonLabel": "銷假原因",
       "RecallReasonPlaceholder": "請說明銷假原因（必填）",
       "RecallSuccess": "銷假申請已送出，等待主管審核",
@@ -324,7 +324,8 @@
     },
     "ApproveDialog": {
       "Title": "確認核准銷假",
-      "Description": "核准後假期配額將自動退還，原請假申請將設為已取消。",
+      "Description": "只退還尚未休的配額。假期尚未開始時，原申請會設為已取消；已經開始時，原申請會縮短為實際休假的時間。",
+      "Refund": "將退還 {duration}",
       "Confirm": "確認核准",
       "Cancel": "取消"
     },

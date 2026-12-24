@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -238,7 +239,7 @@ class ApprovalApplicationServiceTest {
                 LeaveType.ANNUAL,
                 LocalDateTime.of(2026, 4, 20, 9, 0),
                 LocalDateTime.of(2026, 4, 22, 18, 0),
-                1440,
+                Map.of(2026, 1440),
                 "Leave",
                 status
         );

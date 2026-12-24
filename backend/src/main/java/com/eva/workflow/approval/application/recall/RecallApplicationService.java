@@ -1,5 +1,6 @@
 package com.eva.workflow.approval.application.recall;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -14,6 +15,8 @@ import com.eva.workflow.approval.application.exception.BadRequestApplicationExce
 import com.eva.workflow.approval.application.exception.ForbiddenApplicationException;
 import com.eva.workflow.approval.application.exception.ResourceNotFoundApplicationException;
 import com.eva.workflow.approval.application.request.LeaveBalanceService;
+import com.eva.workflow.approval.application.request.RecallSettlement;
+import com.eva.workflow.approval.application.request.RecallSettlementCalculator;
 import com.eva.workflow.approval.common.AuditEntityTypes;
 import com.eva.workflow.approval.common.Permission;
 import com.eva.workflow.approval.common.enums.ApprovalStepType;
@@ -32,6 +35,7 @@ public class RecallApplicationService {
     private final ApprovalStepRepository approvalStepRepository;
     private final AuditLogService auditLogService;
     private final LeaveBalanceService leaveBalanceService;
+    private final RecallSettlementCalculator recallSettlementCalculator;
 
     @Transactional(readOnly = true)
     public List<PendingRecallResponse> getPendingRecalls(AuthenticatedEmployee manager) {
@@ -56,15 +60,23 @@ public class RecallApplicationService {
         assertRecallManagePermission(manager);
         ApprovalStepEntity step = loadAndValidateRecallStep(stepId, manager.employeeId());
         LeaveRequestEntity request = step.getLeaveRequest();
+        RecallSettlement settlement = recallSettlementCalculator.settle(request, step.getCreatedAt());
+        LocalDateTime originalEndTime = request.getEndTime();
+        int originalDurationMinutes = request.getDurationMinutes();
 
         step.updateStatus(StepStatus.APPROVED);
-        request.updateStatus(RequestStatus.CANCELLED);
+        if (settlement.nothingTaken()) {
+            request.updateStatus(RequestStatus.CANCELLED);
+        } else {
+            // Part of the leave was taken, so it stays on record as an approved, shorter leave.
+            request.endEarly(settlement.returnTime(), settlement.takenByYear());
+            request.updateStatus(RequestStatus.APPROVED);
+        }
 
         leaveBalanceService.refundBalance(
                 request.getApplicant().getId(),
                 request.getType(),
-                request.getStartTime().getYear(),
-                request.getDurationMinutes()
+                settlement.refundByYear()
         );
 
         auditLogService.log(
@@ -72,7 +84,13 @@ public class RecallApplicationService {
                 request.getId(),
                 "RECALL_APPROVED",
                 step.getApprover(),
-                Map.of("stepId", stepId, "durationMinutes", request.getDurationMinutes())
+                Map.of(
+                        "stepId", stepId,
+                        "requestStatus", request.getStatus(),
+                        "durationMinutes", originalDurationMinutes,
+                        "originalEndTime", originalEndTime.toString(),
+                        "refundMinutes", settlement.refundMinutes()
+                )
         );
     }
 
@@ -124,6 +142,7 @@ public class RecallApplicationService {
                 request.getApplicant().getName(),
                 request.getType(),
                 request.getDurationMinutes(),
+                recallSettlementCalculator.settle(request, step.getCreatedAt()).refundMinutes(),
                 request.getStartTime(),
                 request.getEndTime(),
                 request.getRecallReason()

@@ -75,6 +75,25 @@ class LeaveRulesIntegrationTest {
     }
 
     @Test
+    void crossYearLeaveIsChargedToTheYearEachDayFallsIn() throws Exception {
+        Cookie employee = login("li.jianguo@example.com", "FrontendDev123!");
+        int usedBefore2026 = usedSickMinutes(employee, 2026);
+        int usedBefore2027 = usedSickMinutes(employee, 2027);
+
+        Long requestId = createLeave(employee, "2026-12-30T09:00:00", "2027-01-05T18:00:00", 8);
+        int duration = JsonPath.read(getDetail(employee, requestId), "$.durationMinutes");
+
+        assertThat(usedSickMinutes(employee, 2026) - usedBefore2026).isEqualTo(2 * 480);
+        assertThat(usedSickMinutes(employee, 2027) - usedBefore2027).isEqualTo(duration - 2 * 480).isPositive();
+
+        mockMvc.perform(patch("/api/requests/{id}/cancel", requestId).cookie(employee))
+                .andExpect(status().isNoContent());
+
+        assertThat(usedSickMinutes(employee, 2026)).isEqualTo(usedBefore2026);
+        assertThat(usedSickMinutes(employee, 2027)).isEqualTo(usedBefore2027);
+    }
+
+    @Test
     void concurrentRequestsNeverLoseABalanceDeduction() throws Exception {
         Cookie employee = login("wu.junxian@example.com", "SalesRep123!");
         int usedBefore = usedSickMinutes(employee, 2026);
@@ -104,6 +123,67 @@ class LeaveRulesIntegrationTest {
                 .toList());
 
         assertThat(statuses).containsOnly(200);
+    }
+
+    @Test
+    void recallingALeaveInProgressRefundsOnlyTheRestAndOnlyAfterApproval() throws Exception {
+        Cookie employee = login("zhang.meiling@example.com", "BackendLead123!");
+        Cookie deputy = login("wu.junxian@example.com", "SalesRep123!");
+        Cookie manager = login("chen.daming@example.com", "ManagerPass123!");
+        Cookie boss = login("admin@example.com", "AdminPass123!");
+
+        // From Monday of last week to Friday of next week, so "now" is always in the middle.
+        LocalDate monday = LocalDate.now(TAIPEI).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        LocalDateTime start = monday.minusWeeks(1).atTime(9, 0);
+        LocalDateTime end = monday.plusWeeks(1).plusDays(4).atTime(18, 0);
+        int usedBefore = usedSickMinutes(employee, start.getYear(), end.getYear());
+
+        Long requestId = createLeave(employee, start.toString(), end.toString(), 8);
+        approvePendingStep(deputy, requestId);
+        approvePendingStep(manager, requestId);
+        approvePendingStep(boss, requestId);
+        int originalDuration = JsonPath.read(getDetail(employee, requestId), "$.durationMinutes");
+
+        requestRecall(employee, requestId);
+
+        String awaitingApproval = getDetail(employee, requestId);
+        assertThat(JsonPath.<String>read(awaitingApproval, "$.status")).isEqualTo("PENDING_RECALL");
+        assertThat((Integer) JsonPath.read(awaitingApproval, "$.durationMinutes")).isEqualTo(originalDuration);
+        assertThat(usedSickMinutes(employee, start.getYear(), end.getYear()) - usedBefore).isEqualTo(originalDuration);
+
+        mockMvc.perform(post("/api/recalls/{stepId}/approve", pendingRecallStepId(manager, requestId)).cookie(manager))
+                .andExpect(status().isNoContent());
+
+        String recalled = getDetail(employee, requestId);
+        int takenMinutes = JsonPath.read(recalled, "$.durationMinutes");
+        assertThat(JsonPath.<String>read(recalled, "$.status")).isEqualTo("APPROVED");
+        assertThat(takenMinutes).isBetween(5 * 480, 10 * 480);
+        assertThat(LocalDateTime.parse(JsonPath.read(recalled, "$.endTime"))).isBefore(end);
+        assertThat(usedSickMinutes(employee, start.getYear(), end.getYear()) - usedBefore).isEqualTo(takenMinutes);
+    }
+
+    @Test
+    void recallStepCannotBeDecidedThroughTheOrdinaryApprovalEndpoint() throws Exception {
+        Cookie employee = login("huang.yating@example.com", "password123");
+        Cookie deputy = login("li.jianguo@example.com", "FrontendDev123!");
+        Cookie manager = login("zhang.meiling@example.com", "BackendLead123!");
+        LocalDate day = LocalDate.now(TAIPEI).plusDays(60).with(TemporalAdjusters.nextOrSame(DayOfWeek.TUESDAY));
+
+        Long requestId = createLeave(employee, day.atTime(9, 0).toString(), day.atTime(18, 0).toString(), 6);
+        approvePendingStep(deputy, requestId);
+        approvePendingStep(manager, requestId);
+        requestRecall(employee, requestId);
+        Long recallStepId = pendingRecallStepId(manager, requestId);
+
+        for (String decision : List.of("approve", "reject")) {
+            mockMvc.perform(post("/api/approvals/{stepId}/" + decision, recallStepId)
+                            .cookie(manager)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"comment\": \"wrong endpoint\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+
+        assertThat(JsonPath.<String>read(getDetail(employee, requestId), "$.status")).isEqualTo("PENDING_RECALL");
     }
 
     private <T> List<T> inParallel(List<Callable<T>> calls) throws Exception {

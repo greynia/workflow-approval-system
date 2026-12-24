@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -240,7 +241,7 @@ class AdminAiStatsIntegrationTest {
                 LeaveType.ANNUAL,
                 start,
                 start.plusHours(9),
-                480,
+                Map.of(2099, 480),
                 "AI stats seed request",
                 RequestStatus.APPROVED
         );
