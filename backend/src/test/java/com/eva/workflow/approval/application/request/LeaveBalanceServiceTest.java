@@ -10,6 +10,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.eva.workflow.approval.common.enums.LeaveType;
 import com.eva.workflow.approval.infrastructure.persistence.jpa.repository.LeaveBalanceRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -50,11 +51,33 @@ class LeaveBalanceServiceTest {
     }
 
     @Test
+    void annualLeaveIsFifteenDaysInTheYearBeforeTenYears() {
+        assertThat(leaveBalanceService.calculateAnnualLeaveQuotaDays(LocalDate.of(2017, 4, 1), 2026))
+                .isEqualTo(15);
+    }
+
+    @Test
+    void annualLeaveAddsTheFirstExtraDayAtTenCompletedYears() {
+        assertThat(leaveBalanceService.calculateAnnualLeaveQuotaDays(LocalDate.of(2016, 4, 1), 2026))
+                .isEqualTo(16);
+    }
+
+    @Test
     void annualLeaveIncreasesAfterTenYearsAndCapsAtThirtyDays() {
         assertThat(leaveBalanceService.calculateAnnualLeaveQuotaDays(LocalDate.of(2014, 4, 1), 2026))
-                .isEqualTo(17);
+                .isEqualTo(18);
+        assertThat(leaveBalanceService.calculateAnnualLeaveQuotaDays(LocalDate.of(2003, 4, 1), 2026))
+                .isEqualTo(29);
+        assertThat(leaveBalanceService.calculateAnnualLeaveQuotaDays(LocalDate.of(2002, 4, 1), 2026))
+                .isEqualTo(30);
         assertThat(leaveBalanceService.calculateAnnualLeaveQuotaDays(LocalDate.of(1990, 4, 1), 2026))
                 .isEqualTo(30);
+    }
+
+    @Test
+    void personalLeaveQuotaIsFourteenDays() {
+        assertThat(leaveBalanceService.calculateQuotaMinutes(LeaveType.PERSONAL, LocalDate.of(2024, 1, 2), 2026))
+                .isEqualTo(14 * 480);
     }
 
     @Test

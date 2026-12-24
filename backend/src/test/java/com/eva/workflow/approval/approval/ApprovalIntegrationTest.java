@@ -248,6 +248,17 @@ class ApprovalIntegrationTest {
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
     }
 
+    @Test
+    void personalLeaveBalanceSeededBeforeTheQuotaChangeIsRaisedToFourteenDays() throws Exception {
+        Cookie employeeCookie = loginAndGetCookie("wu.junxian@example.com", "SalesRep123!");
+
+        mockMvc.perform(get("/api/requests/balance")
+                        .cookie(employeeCookie)
+                        .param("year", "2026"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.leaveType == 'PERSONAL')].quotaMinutes").value(hasItem(6720)));
+    }
+
     private void approve(Cookie tokenCookie, Long stepId, String comment) throws Exception {
         mockMvc.perform(post("/api/approvals/{stepId}/approve", stepId)
                         .cookie(tokenCookie)

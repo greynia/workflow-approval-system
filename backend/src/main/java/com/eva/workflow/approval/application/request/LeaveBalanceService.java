@@ -22,7 +22,7 @@ public class LeaveBalanceService {
 
     private static final int WORK_MINUTES_PER_DAY = 480;
     private static final int SICK_LEAVE_DAYS      = 30;
-    private static final int PERSONAL_LEAVE_DAYS  = 7;
+    private static final int PERSONAL_LEAVE_DAYS  = 14;
 
     private final LeaveBalanceRepository leaveBalanceRepository;
 
@@ -36,7 +36,7 @@ public class LeaveBalanceService {
      *   2 年以上未滿 3 年   → 10 天
      *   3 年以上未滿 5 年   → 14 天
      *   5 年以上未滿 10 年  → 15 天
-     *   10 年以上           → 15 + (滿幾年 - 10)，最多 30 天
+     *   10 年以上           → 16 + (滿幾年 - 10)，最多 30 天（滿 10 年即加給第 1 天）
      *
      * 計算基準：取「year 年內最晚一次工作週年紀念日」的滿幾年。
      * 若 hireDate 在 year 年之後（尚未滿 6 個月）則回傳 0。
@@ -75,7 +75,7 @@ public class LeaveBalanceService {
             return 15;
         }
 
-        return Math.min(15 + (int) (completedYears - 10), 30);
+        return Math.min(16 + (int) (completedYears - 10), 30);
     }
 
     private LocalDate latestAnniversaryInYear(LocalDate hireDate, int year) {

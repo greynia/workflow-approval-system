@@ -21,7 +21,7 @@ import { mockErrorBody } from "./utils";
 const MOCK_QUOTAS: Record<string, number> = {
   ANNUAL: 7200,   // 15 days × 480 min
   SICK: 14400,    // 30 days × 480 min
-  PERSONAL: 3360, // 7 days × 480 min
+  PERSONAL: 6720, // 14 days × 480 min
 };
 
 export const requestHandlers = [
