@@ -18,8 +18,6 @@ prompt. The agent is offered two read tools (`get_request_context`,
 out, loops past its step limit or answers in the wrong shape, the review falls
 back to the rule-only result.
 
-Full design: [`../docs/02_ai_agent_langgraph_mcp_plan.md`](../docs/02_ai_agent_langgraph_mcp_plan.md)
-
 ## Setup
 
 ```bash

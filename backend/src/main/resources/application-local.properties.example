@@ -1,19 +1,25 @@
 # Copy this file to application-local.properties for local development.
 # Do not commit application-local.properties.
 
-spring.datasource.url=jdbc:postgresql://localhost:5432/mydatabase
-spring.datasource.username=user
-spring.datasource.password=psw
+# Example values that match backend/.env.example. If you change one there, change it here too.
+spring.datasource.url=jdbc:postgresql://localhost:5433/workflow_approval
+spring.datasource.username=workflow
+spring.datasource.password=example-password
 spring.datasource.driver-class-name=org.postgresql.Driver
 
-# Required. Generate one with: openssl rand -base64 32
+# Required: the backend does not start while this is empty. Generate one with: openssl rand -base64 32
 app.jwt.secret=
 app.jwt.expiration-seconds=3600
 app.jwt.refresh-expiration-seconds=604800
 
-# Password for the seeded demo accounts and the AI agent account, which are locked until this is set.
-# Applied on startup, and only to accounts that are still locked.
+# Required to sign in: a password of your choice for the demo accounts and the AI agent account, which
+# are locked until this is set. Applied at every start; changing it signs those accounts out.
 app.seed-accounts.password=
+
+# Optional. Without the Gemini key, reviews use Ollama if it is running and the rule engine alone if not,
+# and policy search is off. The Jina key adds reranking to policy search.
+# app.ai.gemini.api-key=
+# app.ai.rerank.api-key=
 
 # Only needed to open the app over plain http from something other than localhost (or in Safari).
 # app.auth.secure-cookies=false

@@ -1,10 +1,10 @@
 """Scenario guardrail eval — runs the full agent (real model) against a live backend.
 
-Each test asserts an invariant from docs/02_ai_agent_langgraph_mcp_plan.md §3 on a
-real run. A scenario is skipped until its `request_id` is filled in scenarios.yaml,
-and the whole file is skipped without GEMINI_API_KEY / AGENT_PASSWORD, so CI (which
-has neither) stays green on the unit tests alone. The same invariants are proven
-without a model in tests/test_graph_guardrails.py.
+Each test asserts a guardrail invariant on a real run. A scenario is skipped until
+its `request_id` is filled in scenarios.yaml, and the whole file is skipped without
+GEMINI_API_KEY / AGENT_PASSWORD, so CI (which has neither) stays green on the unit
+tests alone. The same invariants are proven without a model in
+tests/test_graph_guardrails.py.
 """
 
 import asyncio

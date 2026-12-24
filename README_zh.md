@@ -7,7 +7,7 @@
 **Model Context Protocol (MCP)** 開放給 AI agent 使用。
 
 **技術棧：** Java 17 · Spring Boot 3.5 · PostgreSQL 16 + pgvector · Next.js 16 / React 19 ·
-Python (MCP) · Gemini · Ollama · Jina Rerank
+Python (FastMCP, LangGraph) · Gemini · Ollama · Jina Rerank
 
 ## 功能
 
@@ -19,6 +19,8 @@ Python (MCP) · Gemini · Ollama · Jina Rerank
   自動核准；最終決策保留給人類主管。
 - **以 MCP 將工具開放給 AI agent**——受治理的後端工具以 MCP server 發布，並透過 Skill 與最小權限
   Subagent 接進 Claude Code。agent 的每次呼叫都以專用 `AI_AGENT` 服務帳號執行並留稽核。
+- **LangGraph agent**——以 Python 自建的 agent，使用同一組 MCP 工具審核假單。規則評估與風險底線是
+  模型前後的固定節點，模型低估風險、逾時或出錯時，結果仍不會低於規則。
 - **韌性與可觀測性**——多 provider fallback（Gemini → Ollama → 純規則）；逐筆記錄 provider、token
   用量、延遲、失敗與 prompt 版本。
 
@@ -39,6 +41,7 @@ MCP server（Python / FastMCP）   — 3 個工具，薄協定轉接層
       ▲
       │  MCP（stdio）
 Claude Code   — leave-review Skill + leave-reviewer Subagent
+LangGraph agent   — evaluate_rules → agent → enforce_floor → submit
 ```
 
 ## AI 審核流程
@@ -65,6 +68,7 @@ LLM 不可用時，審核降級為純規則結果，簽核流程不會卡在 AI 
 | `.mcp.json` | 把 server 註冊進 Claude Code（用 `uv` 跨平台） |
 | `.claude/skills/leave-review/SKILL.md` | 描述受治理審核流程的 Skill |
 | `.claude/agents/leave-reviewer.md` | 採最小權限工具 allowlist 的 Subagent |
+| `agent/src/agent/graph.py` | LangGraph agent；哪些部分已驗證，列在 [`agent/README.md`](agent/README.md) |
 
 MCP server 是薄轉接層、不含任何業務邏輯——規則引擎與權威風險底線只存在於後端。
 
@@ -84,39 +88,86 @@ Ollama（`llama3.1:8b`，本地 fallback）、Jina（`jina-reranker-v2-base-mult
 
 ## 快速開始
 
+需要 JDK 17、Docker、Node.js 22；要用 agent 的話，另外安裝 [`uv`](https://docs.astral.sh/uv/)。
+Windows 請在 Git Bash 執行。每個步驟都從 repo 根目錄開始。
+
+**1. 設定**——複製範例檔：
+
 ```bash
-# 1. 設定——複製範例檔並填入 DB 帳密、app.jwt.secret、app.seed-accounts.password（與選用的 Gemini key）
 cp backend/.env.example backend/.env
-cp backend/src/main/resources/application-local.properties.example \
-   backend/src/main/resources/application-local.properties
+cp backend/src/main/resources/application-local.properties.example backend/src/main/resources/application-local.properties
+```
 
-# 2. 資料庫（PostgreSQL 16 + pgvector）
+資料庫的值是範例，兩個檔案已經互相對應，可以直接使用。只要填 `application-local.properties` 裡
+空白的兩項：
+
+| 設定 | 值 |
+|---|---|
+| `app.jwt.secret` | `openssl rand -base64 32` 的輸出；沒填後端不會啟動 |
+| `app.seed-accounts.password` | 自訂一組密碼；沒填的話示範帳號都是鎖住的 |
+
+同一個檔案裡的 Gemini 與 Jina key 可以不填。
+
+**2. 資料庫**（PostgreSQL 16 + pgvector）：
+
+```bash
 cd backend && docker compose up -d
+```
 
-# 3. 後端（啟動時自動跑 Flyway migration）
-./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+**3. 後端**——會自動建立資料表與示範資料，並持續在 port 8081 執行：
 
-# 4. 前端
+```bash
+cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+**4. 前端**——開第二個終端機：
+
+```bash
 cd frontend && npm install && npm run dev
 ```
 
-`app.jwt.secret` 沒有預設值，沒設定自己的密鑰後端就不會啟動。種子帳號預設是鎖住的，設定
-`app.seed-accounts.password` 後才能登入，密碼就是該設定值；之後改掉它再重啟，舊密碼就會失效，
-這些帳號也會被登出。部署時請用 `APP_JWT_SECRET` 與
-`APP_SEED_ACCOUNTS_PASSWORD` 傳入，並以 https 提供服務，因為登入 cookie 帶有 `Secure`。
+**5. 登入** <http://localhost:3000>，密碼就是你填的 `app.seed-accounts.password`：
 
-若要從 Claude Code 驅動這些工具，安裝 [`uv`](https://docs.astral.sh/uv/)、同步 agent 環境並核准
-MCP server：
+| 帳號 | 角色 |
+|---|---|
+| `li.jianguo@example.com` | 員工，送出請假申請 |
+| `huang.yating@example.com` | 員工黃雅婷，送單時選為代理人 |
+| `wang.zhiwei@example.com` | 李建國的主管王志偉，負責簽核 |
+| `admin@example.com` | 管理者 |
+
+假單會先給代理人確認，代理人同意後，主管才看得到。
+
+### 接上 AI agent
+
+後端執行時，複製設定檔，並把 `agent/.env` 的 `AGENT_PASSWORD` 設成與 `app.seed-accounts.password`
+相同的值：
 
 ```bash
 uv --directory agent sync
-cp agent/.env.example agent/.env       # 設定 AGENT_PASSWORD（等於 app.seed-accounts.password）
-claude                                 # 從 repo root 開，用 /mcp 核准 "workflow"
+cp agent/.env.example agent/.env
 ```
+
+- **Claude Code**——在 repo 根目錄執行 `claude`，用 `/mcp` 核准 `workflow`。
+- **LangGraph agent**——在 `agent/.env` 再填 `GEMINI_API_KEY`，然後指定假單編號審核：
+  `uv --directory agent run python -m agent.run_review --request-id 1`
+
+### 部署
+
+改用環境變數傳入設定，不使用設定檔：
+
+| 變數 | 值 |
+|---|---|
+| `SPRING_DATASOURCE_URL`、`SPRING_DATASOURCE_USERNAME`、`SPRING_DATASOURCE_PASSWORD` | 你的資料庫 |
+| `APP_JWT_SECRET` | 同上 |
+| `APP_SEED_ACCOUNTS_PASSWORD` | 同上；改掉它再重啟，舊密碼就會失效，這些帳號也會被登出 |
+| `APP_CORS_ALLOWED_ORIGINS` | 使用者開啟的網址，例如 `https://leave.example.com`；從其他網址登入會得到 403 |
+| `BACKEND_URL`（前端） | 前端連到後端的位址，例如 `http://backend:8081` |
+
+請以 https 提供服務，因為登入 cookie 帶有 `Secure`。
 
 ## Roadmap
 
-- 以 LangGraph 自建 programmatic agent，使用同一組 MCP 工具。
-- Agent 執行鏈追蹤與 token／成本歸戶。
-- 場景化的 guardrail 評測套件。
+- 把 LangGraph agent 的審核結果寫回假單；目前只會印出來。
+- 保存 agent 執行鏈追蹤與 token／成本歸戶。
+- 用真實模型跑場景化的 guardrail 評測。
 - 線上 demo。

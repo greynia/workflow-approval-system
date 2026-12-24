@@ -8,7 +8,7 @@ only advises — a deterministic rule engine owns the risk floor — and the sam
 tools are exposed to AI agents over the **Model Context Protocol (MCP)**.
 
 **Stack:** Java 17 · Spring Boot 3.5 · PostgreSQL 16 + pgvector · Next.js 16 / React 19 ·
-Python (MCP) · Gemini · Ollama · Jina Rerank
+Python (FastMCP, LangGraph) · Gemini · Ollama · Jina Rerank
 
 ## Features
 
@@ -24,6 +24,9 @@ Python (MCP) · Gemini · Ollama · Jina Rerank
 - **Tools exposed to AI agents (MCP)** — the governed backend tools are published as an MCP
   server and connected to Claude Code via a Skill and a least-privilege Subagent. Every agent
   call runs under a dedicated `AI_AGENT` service account and is audited.
+- **LangGraph agent** — a Python agent reviews a request with the same MCP tools. Rule evaluation
+  and the risk floor are fixed graph nodes around the model, so the result never drops below the
+  rules, even if the model underrates the risk, times out or fails.
 - **Resilience & observability** — multi-provider fallback (Gemini → Ollama → rule-only);
   provider, token usage, latency, failures and prompt version are recorded per review.
 
@@ -44,6 +47,7 @@ MCP server (Python / FastMCP)   — 3 tools, thin protocol adapter
       ▲
       │  MCP (stdio)
 Claude Code   — leave-review Skill + leave-reviewer Subagent
+LangGraph agent   — evaluate_rules → agent → enforce_floor → submit
 ```
 
 ## How AI review works
@@ -73,6 +77,7 @@ can call them as tools:
 | `.mcp.json` | registers the server with Claude Code (cross-platform via `uv`) |
 | `.claude/skills/leave-review/SKILL.md` | a Skill describing the governed review procedure |
 | `.claude/agents/leave-reviewer.md` | a Subagent with a least-privilege tool allowlist |
+| `agent/src/agent/graph.py` | the LangGraph agent; [`agent/README.md`](agent/README.md) lists what has been verified |
 
 The MCP server is a thin adapter and holds no business logic — the rule engine and the
 authoritative risk floor live only in the backend.
@@ -93,41 +98,86 @@ Ollama (`llama3.1:8b`, local fallback), Jina (`jina-reranker-v2-base-multilingua
 
 ## Getting started
 
+You need JDK 17, Docker, Node.js 22 and, for the agent, [`uv`](https://docs.astral.sh/uv/).
+On Windows, run the commands in Git Bash. Each step starts from the repo root.
+
+**1. Settings** — copy the examples:
+
 ```bash
-# 1. Config — copy the examples and fill in DB credentials, app.jwt.secret and
-#    app.seed-accounts.password (+ optional Gemini key)
 cp backend/.env.example backend/.env
-cp backend/src/main/resources/application-local.properties.example \
-   backend/src/main/resources/application-local.properties
+cp backend/src/main/resources/application-local.properties.example backend/src/main/resources/application-local.properties
+```
 
-# 2. Database (PostgreSQL 16 + pgvector)
+The database values are examples that already match each other. Fill in the two empty ones in
+`application-local.properties`:
+
+| Setting | Value |
+|---|---|
+| `app.jwt.secret` | the output of `openssl rand -base64 32`; the backend does not start without it |
+| `app.seed-accounts.password` | a password of your choice; the demo accounts are locked until it is set |
+
+The Gemini and Jina keys in the same file are optional.
+
+**2. Database** (PostgreSQL 16 + pgvector):
+
+```bash
 cd backend && docker compose up -d
+```
 
-# 3. Backend (Flyway migrates on startup)
-./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+**3. Backend** — creates the tables and demo data, then keeps running on port 8081:
 
-# 4. Frontend
+```bash
+cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+**4. Frontend** — in a second terminal:
+
+```bash
 cd frontend && npm install && npm run dev
 ```
 
-`app.jwt.secret` has no default: the backend refuses to start without a private one. The seeded demo
-accounts are locked until `app.seed-accounts.password` is set, which then becomes their password.
-Changing it later replaces the old password at the next start and signs those accounts out.
-When deploying, pass both as `APP_JWT_SECRET` and `APP_SEED_ACCOUNTS_PASSWORD`, and serve the app
-over https, because the session cookies are `Secure`.
+**5. Sign in** at <http://localhost:3000> with the password you chose for `app.seed-accounts.password`:
 
-To drive the tools from Claude Code, install [`uv`](https://docs.astral.sh/uv/), sync the agent
-environment, and approve the MCP server:
+| Account | Role |
+|---|---|
+| `li.jianguo@example.com` | Employee, files leave requests |
+| `huang.yating@example.com` | Employee, choose 黃雅婷 (Huang Yating) as the deputy |
+| `wang.zhiwei@example.com` | Li Jianguo's manager, approves the leave |
+| `admin@example.com` | Admin |
+
+A request goes to the deputy first; the manager sees it once the deputy has accepted.
+
+### Connecting an AI agent
+
+With the backend running, copy the settings file and set `AGENT_PASSWORD` in `agent/.env` to the
+same value as `app.seed-accounts.password`:
 
 ```bash
 uv --directory agent sync
-cp agent/.env.example agent/.env       # set AGENT_PASSWORD (= app.seed-accounts.password)
-claude                                 # from the repo root, run /mcp to approve "workflow"
+cp agent/.env.example agent/.env
 ```
+
+- **Claude Code** — run `claude` from the repo root and approve the `workflow` server with `/mcp`.
+- **LangGraph agent** — also set `GEMINI_API_KEY` in `agent/.env`, then review a request by its id:
+  `uv --directory agent run python -m agent.run_review --request-id 1`
+
+### Deploying
+
+Pass the settings as environment variables instead of files:
+
+| Variable | Value |
+|---|---|
+| `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | your database |
+| `APP_JWT_SECRET` | as above |
+| `APP_SEED_ACCOUNTS_PASSWORD` | as above; changing it replaces the old password at the next start and signs those accounts out |
+| `APP_CORS_ALLOWED_ORIGINS` | the address people open, e.g. `https://leave.example.com`; sign-in from any other address gets 403 |
+| `BACKEND_URL` (frontend) | where the frontend reaches the backend, e.g. `http://backend:8081` |
+
+Serve the app over https, because the session cookies are `Secure`.
 
 ## Roadmap
 
-- A programmatic LangGraph agent over the same MCP tools.
-- Agent-run tracing with token / cost attribution.
-- A scenario-based guardrail evaluation suite.
+- Save the LangGraph agent's review to the leave request; today it is only printed.
+- Store agent-run traces with token / cost attribution.
+- Run the scenario-based guardrail evaluation against a live model.
 - A hosted demo.

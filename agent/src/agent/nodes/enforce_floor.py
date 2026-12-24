@@ -8,7 +8,7 @@ This is NOT handed to the LLM. It enforces the invariants:
   I6  draft is None/invalid -> fall back to a pure rule-based result
 
 (Phase 5 / v2: this logic moves back to the backend behind POST /draft-review so
-there is a single source of truth — see docs/02_ai_agent_langgraph_mcp_plan.md.)
+there is a single source of truth.)
 """
 
 from __future__ import annotations
