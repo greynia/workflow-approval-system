@@ -53,14 +53,16 @@ function ApprovalDialog({
 }: ApprovalDialogProps) {
   const [comment, setComment] = React.useState("");
   const [commentError, setCommentError] = React.useState<string | null>(null);
+  const [wasOpen, setWasOpen] = React.useState(open);
 
   // Reset internal state whenever the dialog closes so a re-open starts fresh.
-  React.useEffect(() => {
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (!open) {
       setComment("");
       setCommentError(null);
     }
-  }, [open]);
+  }
 
   const isRejectDirty =
     open && variant === "reject" && comment.trim().length > 0;
