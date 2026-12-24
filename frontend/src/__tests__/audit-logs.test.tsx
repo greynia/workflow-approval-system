@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import AuditLogsPage from "@/app/[locale]/(dashboard)/admin/audit-logs/page";
@@ -41,5 +41,24 @@ describe("AuditLogsPage", () => {
     await waitFor(() =>
       expect(capturedUrl?.searchParams.get("actorName")).toBe("Alice")
     );
+  });
+
+  it("sends the operation time range with a time zone, as the backend requires", async () => {
+    let capturedParams = new URLSearchParams();
+    server.use(
+      http.get("/api/admin/audit-logs", ({ request }) => {
+        capturedParams = new URL(request.url).searchParams;
+        return HttpResponse.json({ items: [], currentPage: 0, totalCount: 0, pageSize: 20, totalPages: 0 });
+      }),
+    );
+    renderWithProviders(<AuditLogsPage />);
+
+    fireEvent.change(screen.getByLabelText("From (Operation Time)"), { target: { value: "2026-12-24T10:00" } });
+    fireEvent.change(screen.getByLabelText("To (Operation Time)"), { target: { value: "2026-12-24T18:30" } });
+
+    await waitFor(() => {
+      expect(capturedParams.get("createdFrom")).toBe(new Date("2026-12-24T10:00").toISOString());
+      expect(capturedParams.get("createdTo")).toBe(new Date("2026-12-24T18:30").toISOString());
+    });
   });
 });
