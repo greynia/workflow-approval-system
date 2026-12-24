@@ -16,8 +16,23 @@ function isPublicPath(pathname: string): boolean {
   );
 }
 
+// 後端位址要在這裡轉發,不能放 next.config.ts 的 rewrites():rewrites 在 build 時就寫死,
+// 而 proxy 每個請求都會執行,所以同一個 image 啟動時給不同的 BACKEND_URL 就能接不同的後端。
+// 沒設定時用本機開發的 port。
+function forwardToBackend(request: NextRequest) {
+  const backendUrl = process.env.BACKEND_URL || "http://localhost:8081";
+  const { pathname, search } = request.nextUrl;
+  return NextResponse.rewrite(new URL(`${pathname}${search}`, backendUrl));
+}
+
 export default function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // API 的登入檢查由後端負責。
+  if (pathname.startsWith("/api/")) {
+    return forwardToBackend(request);
+  }
+
   const hasToken = request.cookies.has(TOKEN_COOKIE);
   const publicPath = isPublicPath(pathname);
 
@@ -38,5 +53,5 @@ export default function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next|_vercel|.*\\..*).*)"],
+  matcher: ["/api/:path*", "/((?!api|_next|_vercel|.*\\..*).*)"],
 };

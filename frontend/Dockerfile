@@ -40,6 +40,6 @@ USER node
 
 EXPOSE 3000
 
-# BACKEND_URL is read at startup by the rewrite in next.config.ts, e.g.
+# src/proxy.ts reads BACKEND_URL while the server runs, so one image fits any backend, e.g.
 #   docker run -e BACKEND_URL=http://backend:8081 ...
 CMD ["node", "server.js"]
