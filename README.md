@@ -112,6 +112,7 @@ cd frontend && npm install && npm run dev
 
 `app.jwt.secret` has no default: the backend refuses to start without a private one. The seeded demo
 accounts are locked until `app.seed-accounts.password` is set, which then becomes their password.
+Changing it later replaces the old password at the next start and signs those accounts out.
 When deploying, pass both as `APP_JWT_SECRET` and `APP_SEED_ACCOUNTS_PASSWORD`, and serve the app
 over https, because the session cookies are `Secure`.
 

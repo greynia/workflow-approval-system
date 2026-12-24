@@ -49,6 +49,10 @@ public class EmployeeEntity {
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
+    /** The hash the seed password setting gave this account; null if it never did. */
+    @Column(name = "seed_password_hash")
+    private String seedPasswordHash;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private UserRole role;
@@ -74,8 +78,13 @@ public class EmployeeEntity {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    public void unlock(String newPasswordHash) {
+    public boolean isLocked() {
+        return LOCKED_PASSWORD_HASH.equals(passwordHash);
+    }
+
+    public void applySeedPassword(String newPasswordHash) {
         this.passwordHash = newPasswordHash;
+        this.seedPasswordHash = newPasswordHash;
     }
 
     public void setPreferredLocale(String preferredLocale) {

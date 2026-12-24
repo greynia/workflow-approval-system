@@ -19,6 +19,9 @@ import lombok.RequiredArgsConstructor;
 /**
  * Gives the seeded accounts a password chosen by whoever runs the application. The migrations leave
  * them locked, because the passwords they were seeded with are published in the repository.
+ *
+ * <p>Changing the setting changes the password at the next start and ends the sessions opened with
+ * the old one. Accounts that have since been given a password of their own are left alone.
  */
 @Component
 @Order(0)
@@ -28,22 +31,34 @@ public class SeedAccountPasswordInitializer implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(SeedAccountPasswordInitializer.class);
 
     private final EmployeeRepository employeeRepository;
+    private final RefreshTokenService refreshTokenService;
     private final PasswordEncoder passwordEncoder;
     private final SeedAccountProperties properties;
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        List<EmployeeEntity> lockedAccounts = employeeRepository.findByPasswordHash(EmployeeEntity.LOCKED_PASSWORD_HASH);
-        if (lockedAccounts.isEmpty()) {
-            return;
-        }
+        List<EmployeeEntity> accounts = employeeRepository.findAccountsFollowingSeedPassword();
         if (properties.password() == null || properties.password().isBlank()) {
-            log.warn("{} seeded account(s) are locked and cannot sign in. Set APP_SEED_ACCOUNTS_PASSWORD to unlock them.",
-                    lockedAccounts.size());
+            long locked = accounts.stream().filter(EmployeeEntity::isLocked).count();
+            if (locked > 0) {
+                log.warn("{} seeded account(s) are locked and cannot sign in. Set APP_SEED_ACCOUNTS_PASSWORD to unlock them.",
+                        locked);
+            }
             return;
         }
-        lockedAccounts.forEach(account -> account.unlock(passwordEncoder.encode(properties.password())));
-        log.info("Set the configured password on {} locked seeded account(s)", lockedAccounts.size());
+
+        List<EmployeeEntity> outdated = accounts.stream()
+                .filter(account -> account.isLocked()
+                        || !passwordEncoder.matches(properties.password(), account.getPasswordHash()))
+                .toList();
+        if (outdated.isEmpty()) {
+            return;
+        }
+        outdated.forEach(account -> {
+            account.applySeedPassword(passwordEncoder.encode(properties.password()));
+            refreshTokenService.revokeAll(account);
+        });
+        log.info("Set the configured password on {} seeded account(s)", outdated.size());
     }
 }

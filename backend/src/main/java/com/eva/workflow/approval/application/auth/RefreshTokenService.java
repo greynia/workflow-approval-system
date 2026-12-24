@@ -75,6 +75,14 @@ public class RefreshTokenService {
                 .ifPresent(token -> token.revoke(now()));
     }
 
+    /** Ends every session of the employee. */
+    @Transactional
+    public void revokeAll(EmployeeEntity employee) {
+        LocalDateTime now = now();
+        refreshTokenRepository.findByEmployeeIdAndRevokedAtIsNull(employee.getId())
+                .forEach(token -> token.revoke(now));
+    }
+
     private IssuedRefreshToken issue(EmployeeEntity employee, UUID familyId) {
         LocalDateTime issuedAt = now();
         LocalDateTime expiresAt = issuedAt.plusSeconds(jwtProperties.refreshExpirationSeconds());

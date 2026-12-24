@@ -101,7 +101,8 @@ cd frontend && npm install && npm run dev
 ```
 
 `app.jwt.secret` 沒有預設值，沒設定自己的密鑰後端就不會啟動。種子帳號預設是鎖住的，設定
-`app.seed-accounts.password` 後才能登入，密碼就是該設定值。部署時請用 `APP_JWT_SECRET` 與
+`app.seed-accounts.password` 後才能登入，密碼就是該設定值；之後改掉它再重啟，舊密碼就會失效，
+這些帳號也會被登出。部署時請用 `APP_JWT_SECRET` 與
 `APP_SEED_ACCOUNTS_PASSWORD` 傳入，並以 https 提供服務，因為登入 cookie 帶有 `Secure`。
 
 若要從 Claude Code 驅動這些工具，安裝 [`uv`](https://docs.astral.sh/uv/)、同步 agent 環境並核准

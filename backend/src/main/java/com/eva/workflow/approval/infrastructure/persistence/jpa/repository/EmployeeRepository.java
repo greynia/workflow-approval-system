@@ -29,7 +29,13 @@ public interface EmployeeRepository extends JpaRepository<EmployeeEntity, Long> 
 
     List<EmployeeEntity> findByManagerId(Long managerId);
 
-    List<EmployeeEntity> findByPasswordHash(String passwordHash);
+    /** Accounts that are still locked or still have the password the seed setting gave them. */
+    @Query("""
+            select e from EmployeeEntity e
+            where e.passwordHash = com.eva.workflow.approval.infrastructure.persistence.jpa.entity.EmployeeEntity.LOCKED_PASSWORD_HASH
+               or e.passwordHash = e.seedPasswordHash
+            """)
+    List<EmployeeEntity> findAccountsFollowingSeedPassword();
 
     /** Locks the rows until the transaction ends, always in id order so that two callers cannot deadlock. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

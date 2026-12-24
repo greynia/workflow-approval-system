@@ -10,14 +10,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.eva.workflow.approval.TestcontainersConfiguration;
+import com.eva.workflow.approval.application.auth.RefreshTokenService;
+import com.eva.workflow.approval.application.auth.SeedAccountPasswordInitializer;
+import com.eva.workflow.approval.application.auth.SeedAccountProperties;
+import com.eva.workflow.approval.infrastructure.persistence.jpa.repository.EmployeeRepository;
 
 import jakarta.servlet.http.Cookie;
 
@@ -28,6 +37,43 @@ class AuthIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private EmployeeRepository employeeRepository;
+
+    @Autowired
+    private RefreshTokenService refreshTokenService;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Test
+    @Transactional
+    void changingTheSeedPasswordEndsOldSessionsButSparesAccountsWithTheirOwnPassword() throws Exception {
+        Cookie oldSession = mockMvc.perform(loginRequest("huang.yating@example.com", "password123"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getCookie("workflow-refresh-token");
+        jdbcTemplate.update("UPDATE employees SET password_hash = ? WHERE email = 'li.jianguo@example.com'",
+                passwordEncoder.encode("my own password"));
+
+        new SeedAccountPasswordInitializer(
+                employeeRepository, refreshTokenService, passwordEncoder, new SeedAccountProperties("rotated password")
+        ).run(new DefaultApplicationArguments());
+
+        mockMvc.perform(loginRequest("huang.yating@example.com", "password123")).andExpect(status().isUnauthorized());
+        mockMvc.perform(loginRequest("huang.yating@example.com", "rotated password")).andExpect(status().isOk());
+        mockMvc.perform(post("/api/auth/refresh").cookie(oldSession)).andExpect(status().isUnauthorized());
+        mockMvc.perform(loginRequest("li.jianguo@example.com", "my own password")).andExpect(status().isOk());
+    }
+
+    private MockHttpServletRequestBuilder loginRequest(String email, String password) {
+        return post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\": \"%s\", \"password\": \"%s\"}".formatted(email, password));
+    }
 
     @Test
     void loginSetsHttpOnlyCookieAndReturnsEmployeeSummary() throws Exception {
