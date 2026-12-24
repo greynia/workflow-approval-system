@@ -281,6 +281,8 @@
 						still a real key from APP_AI_GEMINI_API_KEY.
 						-->
 						<app.ai.provider>LOCAL</app.ai.provider>
+						<!-- No default: the application must not ship a usable one. -->
+						<app.jwt.secret>test-only-secret-that-signs-nothing-real</app.jwt.secret>
 						<app.ai.gemini.api-key>test-placeholder-never-called</app.ai.gemini.api-key>
 					</systemPropertyVariables>
 				</configuration>

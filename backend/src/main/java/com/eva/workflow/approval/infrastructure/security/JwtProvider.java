@@ -3,6 +3,7 @@ package com.eva.workflow.approval.infrastructure.security;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
+import java.util.Set;
 import java.util.UUID;
 
 import javax.crypto.SecretKey;
@@ -22,6 +23,12 @@ import io.jsonwebtoken.security.Keys;
 
 @Component
 public class JwtProvider {
+
+    /** Values that have been published in this repository, so anyone could sign a token with them. */
+    private static final Set<String> PUBLISHED_SECRETS = Set.of(
+            "change-this-secret-key-to-at-least-32-bytes",
+            "replace-with-a-local-secret-key-at-least-32-bytes"
+    );
 
     private final JwtProperties jwtProperties;
     private final SecretKey secretKey;
@@ -66,6 +73,12 @@ public class JwtProvider {
     }
 
     private SecretKey buildSecretKey(String secret) {
+        if (secret == null || secret.isBlank() || PUBLISHED_SECRETS.contains(secret.trim())) {
+            throw new IllegalStateException(
+                    "No private JWT secret is configured. Set APP_JWT_SECRET (or app.jwt.secret in"
+                            + " application-local.properties), for example to the output of: openssl rand -base64 32");
+        }
+
         byte[] rawSecret = secret.getBytes(StandardCharsets.UTF_8);
 
         try {
