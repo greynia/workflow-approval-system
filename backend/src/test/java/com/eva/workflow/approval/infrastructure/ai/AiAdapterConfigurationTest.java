@@ -87,10 +87,22 @@ class AiAdapterConfigurationTest {
     }
 
     @Test
-    void gemini_without_api_key_fails_fast() {
-        assertThatThrownBy(() -> configuration.aiReviewPort(
+    void gemini_without_api_key_still_starts_and_uses_ollama_only() {
+        AiReviewPort port = configuration.aiReviewPort(
                 "GEMINI",
                 true,
+                Optional.empty(),
+                ollamaAdapter
+        );
+
+        assertThat(port).isSameAs(ollamaAdapter);
+    }
+
+    @Test
+    void gemini_without_api_key_or_fallback_fails_fast() {
+        assertThatThrownBy(() -> configuration.aiReviewPort(
+                "GEMINI",
+                false,
                 Optional.empty(),
                 ollamaAdapter
         ))

@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -22,6 +24,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @Configuration
 @EnableConfigurationProperties(OllamaProperties.class)
 public class AiAdapterConfiguration {
+
+    private static final Logger log = LoggerFactory.getLogger(AiAdapterConfiguration.class);
 
     @Bean
     public OllamaAiReviewAdapter ollamaAiReviewAdapter(
@@ -54,8 +58,11 @@ public class AiAdapterConfiguration {
         switch (primaryProvider.toUpperCase()) {
             case "GEMINI" -> {
                 geminiAdapter.ifPresentOrElse(chain::add, () -> {
-                    throw new IllegalStateException(
-                            "app.ai.provider=GEMINI but app.ai.gemini.api-key is not configured");
+                    if (!fallbackEnabled) {
+                        throw new IllegalStateException(
+                                "app.ai.provider=GEMINI but app.ai.gemini.api-key is not configured");
+                    }
+                    log.warn("app.ai.gemini.api-key is not configured: AI reviews use Ollama only, policy search is off");
                 });
                 if (fallbackEnabled) chain.add(ollamaAdapter);
             }

@@ -60,8 +60,15 @@ public class PolicyIngestionService implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        if (properties.autoIngest()) {
+        if (!properties.autoIngest()) {
+            return;
+        }
+        try {
             ingest();
+        } catch (RuntimeException e) {
+            // Leave requests do not depend on the policy index, so an embedding outage must not stop the
+            // application. Chunks are only replaced once all of them are embedded: the old ones still work.
+            log.error("Policy ingestion failed, keeping the existing policy index", e);
         }
     }
 
