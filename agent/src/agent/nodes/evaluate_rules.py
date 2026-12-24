@@ -10,17 +10,21 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..backend_client import BackendClient
-from ..schema import HardRuleFlag, RiskLevel
+from ..schema import HardRuleFlag, RiskLevel, max_risk
 
 
 @dataclass
 class RuleEvaluation:
     flags: list[HardRuleFlag]
-    floor: RiskLevel  # backend returns highestRiskLevel(flags) as `riskLevel`
+    floor: RiskLevel  # the backend's `highestRiskLevel`
 
 
 def run(client: BackendClient, request_id: int, locale: str = "en") -> RuleEvaluation:
     payload = client.evaluate_rules(request_id, locale=locale)
-    flags = [HardRuleFlag.model_validate(f) for f in payload.get("flags", [])]
-    floor = RiskLevel(payload.get("riskLevel", "LOW"))
+    # Both fields are required. A default here would quietly turn the floor off
+    # whenever the backend's response changes shape.
+    flags = [HardRuleFlag.model_validate(f) for f in payload["flags"]]
+    floor = RiskLevel(payload["highestRiskLevel"])
+    for flag in flags:
+        floor = max_risk(floor, flag.level)
     return RuleEvaluation(flags=flags, floor=floor)

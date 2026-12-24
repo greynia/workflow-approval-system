@@ -25,7 +25,10 @@ HIGH_FLAG = {
 
 
 class FakeBackend:
-    """Stands in for BackendClient: returns a fixed rule evaluation."""
+    """Stands in for BackendClient: returns a fixed rule evaluation.
+
+    The payload has the fields of the backend's RuleEvaluationResponse.
+    """
 
     def __init__(self, risk: str = "HIGH", flags: list[dict] | None = None) -> None:
         self.risk = risk
@@ -34,7 +37,12 @@ class FakeBackend:
 
     def evaluate_rules(self, request_id: int, locale: str = "en") -> dict:
         self.events.append("evaluate_rules")
-        return {"riskLevel": self.risk, "flags": self.flags}
+        return {
+            "requestId": request_id,
+            "evaluatedAt": "2026-12-24T01:00:00Z",
+            "highestRiskLevel": self.risk,
+            "flags": self.flags,
+        }
 
 
 def _draft(risk: RiskLevel, rec: Recommendation) -> DraftReview:
@@ -73,6 +81,27 @@ def test_agent_may_raise_risk_above_the_floor():
     assert final.recommendation == Recommendation.ESCALATE
 
 
+def test_floor_is_never_below_a_flag_that_was_raised():
+    # The flags and the floor come from the same evaluation; if they disagree, the stricter wins.
+    agent = _agent_returning(_draft(RiskLevel.LOW, Recommendation.APPROVE))
+    final = _review(FakeBackend(risk="LOW", flags=[HIGH_FLAG]), agent)["final"]
+
+    assert final.risk_level == RiskLevel.HIGH
+
+
+def test_a_rule_evaluation_without_a_risk_level_is_an_error():
+    # Assuming LOW here would silently switch the floor off.
+    class ChangedContract(FakeBackend):
+        def evaluate_rules(self, request_id: int, locale: str = "en") -> dict:
+            payload = super().evaluate_rules(request_id, locale)
+            del payload["highestRiskLevel"]
+            return payload
+
+    agent = _agent_returning(_draft(RiskLevel.LOW, Recommendation.APPROVE))
+    with pytest.raises(KeyError):
+        _review(ChangedContract(), agent)
+
+
 def test_agent_exception_falls_back_to_rules():
     # I6: the agent blows up -> rule-only review, flagged as a fallback.
     async def broken_agent(state: dict) -> AgentOutcome:
@@ -91,7 +120,8 @@ def test_agent_timeout_falls_back_to_rules():
         await asyncio.sleep(30)
         return AgentOutcome(draft=_draft(RiskLevel.LOW, Recommendation.APPROVE))
 
-    state = _review(FakeBackend(risk="MEDIUM"), hanging_agent, agent_timeout_seconds=0.05)
+    backend = FakeBackend(risk="MEDIUM", flags=[HIGH_FLAG | {"level": "MEDIUM"}])
+    state = _review(backend, hanging_agent, agent_timeout_seconds=0.05)
 
     assert state["final"].is_fallback is True
     assert state["final"].risk_level == RiskLevel.MEDIUM

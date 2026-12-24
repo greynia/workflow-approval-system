@@ -28,8 +28,8 @@ def get_request_context(request_id: int) -> dict:
 @mcp.tool()
 def evaluate_rules(request_id: int, locale: str = "en") -> dict:
     """Run the deterministic rule engine for a request. Returns the authoritative
-    hard-rule flags and the risk floor (`riskLevel`). This is the source of truth
-    for risk — your final recommendation must not go below it."""
+    hard-rule flags and the risk floor (`highestRiskLevel`). This is the source of
+    truth for risk — your final recommendation must not go below it."""
     return _client.evaluate_rules(request_id, locale=locale)
 
 
