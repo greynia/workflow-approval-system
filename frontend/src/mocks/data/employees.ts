@@ -11,8 +11,8 @@ type MockEmployeeAccount = Omit<EmployeeResponse, "permissions"> & {
 };
 
 const MOCK_PERMISSIONS: Record<UserRole, string[]> = {
-  ADMIN:    ["request.view", "request.create", "request.edit", "request.delete", "approval.view", "approval.approve", "employee.view", "balance.view", "audit.view"],
-  MANAGER:  ["request.view", "request.create", "request.edit", "approval.view", "approval.approve", "employee.view", "balance.view"],
+  ADMIN:    ["request.view", "request.create", "request.edit", "request.delete", "approval.view", "approval.approve", "employee.view", "balance.view", "audit.view", "leave.balance.manage", "recall.manage"],
+  MANAGER:  ["request.view", "request.create", "request.edit", "approval.view", "approval.approve", "employee.view", "balance.view", "recall.manage"],
   EMPLOYEE: ["request.view", "request.create", "request.edit", "employee.view", "balance.view"],
 };
 

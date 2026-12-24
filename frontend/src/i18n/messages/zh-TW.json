@@ -56,6 +56,7 @@
     "PendingApprovals": "待簽核",
     "LeaveBalances": "我的假別餘額",
     "PendingRecalls": "銷假審核",
+    "LeaveBalanceAdmin": "假期配額管理",
     "AuditLog": "審計紀錄"
   },
   "Approvals": {

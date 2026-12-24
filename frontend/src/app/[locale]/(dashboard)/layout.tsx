@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { BarChart3, CheckSquare, FileText, RotateCcw, Settings, Workflow } from "lucide-react";
+import { BarChart3, CheckSquare, FileText, RotateCcw, Settings, SlidersHorizontal, Workflow } from "lucide-react";
 import { Link, usePathname } from "@/i18n/navigation";
 import AuthService from "@/services/auth.service";
 import ApprovalService from "@/services/approval.service";
@@ -26,6 +26,7 @@ const ROLE_VISIBILITY: Record<string, UserRole[]> = {
   approvals: ["EMPLOYEE", "MANAGER", "ADMIN"],
   balances: ["EMPLOYEE", "MANAGER", "ADMIN"],
   recalls: ["MANAGER", "ADMIN"],
+  leaveBalanceAdmin: ["ADMIN"],
   audit: ["ADMIN"],
 };
 
@@ -125,6 +126,13 @@ export default function DashboardLayout({
         icon: RotateCcw,
         badge: pendingRecallCount?.count ?? null,
         visibility: ROLE_VISIBILITY.recalls,
+      },
+      {
+        id: "leave-balance-admin",
+        label: t("Sidebar.LeaveBalanceAdmin"),
+        href: "/admin/leave-balances",
+        icon: SlidersHorizontal,
+        visibility: ROLE_VISIBILITY.leaveBalanceAdmin,
       },
       {
         id: "audit",

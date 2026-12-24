@@ -11,7 +11,7 @@ export default function AdminLeaveBalancesLayout({
   children: React.ReactNode;
 }) {
   const user = useAuthStore((s) => s.user);
-  const canAccess = useAuthority(user?.permissions ?? [], ["leave.balance_manage"]);
+  const canAccess = useAuthority(user?.permissions ?? [], ["leave.balance.manage"]);
   const router = useRouter();
 
   useEffect(() => {
