@@ -2,8 +2,9 @@
 governed `/api/ai/**` tool endpoints.
 
 Auth: the backend issues a JWT delivered via an httpOnly cookie (`workflow-token`).
-`httpx.Client` keeps a cookie jar, so after one login the cookie rides along
-automatically. On a 401 we re-login once.
+That cookie is `Secure`, so a cookie jar would not send it back over plain http
+(local development, container network). The token is therefore sent as a bearer
+header instead. On a 401 we re-login once.
 """
 
 from __future__ import annotations
@@ -11,6 +12,8 @@ from __future__ import annotations
 import httpx
 
 from .config import Settings, get_settings
+
+TOKEN_COOKIE = "workflow-token"
 
 
 class BackendClient:
@@ -32,7 +35,8 @@ class BackendClient:
                 "preferredLocale": self.settings.agent_preferred_locale,
             },
         )
-        resp.raise_for_status()  # the workflow-token cookie is now in the jar
+        resp.raise_for_status()
+        self._client.headers["Authorization"] = f"Bearer {resp.cookies[TOKEN_COOKIE]}"
         self._logged_in = True
 
     def _ensure_login(self) -> None:

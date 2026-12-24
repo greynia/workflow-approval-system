@@ -1,5 +1,6 @@
 package com.eva.workflow.approval.auth;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
@@ -141,6 +142,21 @@ class AuthIntegrationTest {
                         .cookie(tokenCookie))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MISSING_PARAMETER"));
+    }
+
+    @Test
+    void sessionCookiesAreOnlySentOverHttps() throws Exception {
+        MvcResult loginResult = login("huang.yating@example.com", "password123");
+        Cookie refreshCookie = loginResult.getResponse().getCookie("workflow-refresh-token");
+
+        assertThat(loginResult.getResponse().getCookie("workflow-token").getSecure()).isTrue();
+        assertThat(refreshCookie.getSecure()).isTrue();
+        mockMvc.perform(post("/api/auth/refresh").cookie(refreshCookie))
+                .andExpect(cookie().secure("workflow-token", true))
+                .andExpect(cookie().secure("workflow-refresh-token", true));
+        mockMvc.perform(post("/api/auth/logout"))
+                .andExpect(cookie().secure("workflow-token", true))
+                .andExpect(cookie().secure("workflow-refresh-token", true));
     }
 
     @Test
