@@ -1,44 +1,36 @@
 /** @jest-environment node */
 import { NextRequest } from "next/server";
-import { getRewrittenUrl, unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
+import { appConfig } from "@/configs/app.config";
 import proxy, { config } from "@/proxy";
 
 jest.mock("next-intl/middleware", () => () => () => new Response("page"));
 
-const originalBackendUrl = process.env.BACKEND_URL;
-
-afterEach(() => {
-  if (originalBackendUrl === undefined) delete process.env.BACKEND_URL;
-  else process.env.BACKEND_URL = originalBackendUrl;
-});
-
-function send(path: string) {
-  return proxy(new NextRequest(`http://app.example.com${path}`));
+function send(path: string, cookie?: string) {
+  return proxy(new NextRequest(`http://app.example.com${path}`, { headers: cookie ? { cookie } : {} }));
 }
 
 describe("proxy", () => {
-  it("forwards API calls to the BACKEND_URL set when the server runs", () => {
-    process.env.BACKEND_URL = "http://backend:8081";
-    expect(getRewrittenUrl(send("/api/auth/login"))).toBe("http://backend:8081/api/auth/login");
-
-    process.env.BACKEND_URL = "https://other.example.com";
-    expect(getRewrittenUrl(send("/api/requests?name=%E9%BB%83&page=2"))).toBe(
-      "https://other.example.com/api/requests?name=%E9%BB%83&page=2",
-    );
-  });
-
-  it("falls back to the local backend for npm run dev", () => {
-    delete process.env.BACKEND_URL;
-
-    expect(getRewrittenUrl(send("/api/auth/me"))).toBe("http://localhost:8081/api/auth/me");
-  });
-
-  it("still sends visitors without a session to the login page", () => {
+  it("sends visitors without a session to the login page", () => {
     expect(send("/requests").headers.get("location")).toBe("http://app.example.com/login");
   });
 
+  it("sends signed-in visitors away from the login page", () => {
+    expect(send("/login", "workflow-token=x").headers.get("location")).toBe("http://app.example.com/");
+  });
+
+  it("drops a session the backend no longer accepts, so the login page can open", () => {
+    const response = send(appConfig.routes.sessionExpired, "workflow-token=stale; workflow-refresh-token=stale");
+
+    expect(response.headers.get("location")).toBe("http://app.example.com/login");
+    expect(response.headers.getSetCookie()).toEqual([
+      expect.stringMatching(/^workflow-token=;.*Path=\/;.*1970/),
+      expect.stringMatching(/^workflow-refresh-token=;.*Path=\/;.*1970/),
+    ]);
+  });
+
   it.each([
-    ["/api/auth/login", true],
+    ["/api/auth/login", false],
     ["/requests", true],
     ["/_next/static/chunk.js", false],
     ["/favicon.ico", false],

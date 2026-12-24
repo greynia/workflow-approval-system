@@ -2,7 +2,7 @@ import createMiddleware from "next-intl/middleware";
 import { NextResponse, type NextRequest } from "next/server";
 import { routing } from "./i18n/routing";
 import { appConfig } from "./configs/app.config";
-import { TOKEN_COOKIE } from "./constants/app.constant";
+import { REFRESH_TOKEN_COOKIE, TOKEN_COOKIE } from "./constants/app.constant";
 
 const intlMiddleware = createMiddleware(routing);
 
@@ -16,25 +16,23 @@ function isPublicPath(pathname: string): boolean {
   );
 }
 
-// 後端位址要在這裡轉發,不能放 next.config.ts 的 rewrites():rewrites 在 build 時就寫死,
-// 而 proxy 每個請求都會執行,所以同一個 image 啟動時給不同的 BACKEND_URL 就能接不同的後端。
-// 沒設定時用本機開發的 port。
-function forwardToBackend(request: NextRequest) {
-  const backendUrl = process.env.BACKEND_URL || "http://localhost:8081";
-  const { pathname, search } = request.nextUrl;
-  return NextResponse.rewrite(new URL(`${pathname}${search}`, backendUrl));
+// 後端不再接受的 cookie 要在這裡清掉。留著的話,下面的檢查會以為已登入而把 /login 導回首頁,
+// 首頁又收到 401 導回 /login,無限循環。
+function clearSession(request: NextRequest) {
+  const response = NextResponse.redirect(new URL(appConfig.routes.login, request.url));
+  response.cookies.delete(TOKEN_COOKIE);
+  response.cookies.delete(REFRESH_TOKEN_COOKIE);
+  return response;
 }
 
 export default function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-
-  // API 的登入檢查由後端負責。
-  if (pathname.startsWith("/api/")) {
-    return forwardToBackend(request);
-  }
-
+  const { pathname, searchParams } = request.nextUrl;
   const hasToken = request.cookies.has(TOKEN_COOKIE);
   const publicPath = isPublicPath(pathname);
+
+  if (publicPath && searchParams.has("expired")) {
+    return clearSession(request);
+  }
 
   // 已登入還訪問 /login:直接送回首頁,避免重複登入。
   if (hasToken && publicPath) {
@@ -43,7 +41,7 @@ export default function middleware(request: NextRequest) {
 
   // 未登入訪問受保護頁面:擋下來送回 /login。
   // 這裡是 coarse check — 只確認 cookie 存在,不驗證內容。
-  // Cookie 內容失效時,由 base-service.ts 的 axios 攔截器處理(收到 401 就 redirect)。
+  // Cookie 內容失效時,由 base-service.ts 的 axios 攔截器處理(收到 401 就導向 sessionExpired)。
   if (!hasToken && !publicPath) {
     return NextResponse.redirect(new URL(appConfig.routes.login, request.url));
   }
@@ -53,5 +51,5 @@ export default function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/api/:path*", "/((?!api|_next|_vercel|.*\\..*).*)"],
+  matcher: ["/((?!api|_next|_vercel|.*\\..*).*)"],
 };

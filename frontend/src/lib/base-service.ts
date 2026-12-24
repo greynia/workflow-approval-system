@@ -12,6 +12,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useToastStore } from "@/stores/toast-store";
 import type { ApiErrorResponse } from "@/types/common";
 import { getVanillaTranslator } from "./i18n-vanilla";
+import { leaveForLogin } from "./session-expired";
 import {
   clearMockSession,
   isMockApiEnabled,
@@ -72,7 +73,7 @@ BaseService.interceptors.response.use(
     if (status === HTTP_STATUS.UNAUTHORIZED && !isLoginPage) {
       clearMockSession();
       useAuthStore.getState().clearUser();
-      window.location.assign(appConfig.routes.login);
+      leaveForLogin();
     } else if (status === HTTP_STATUS.FORBIDDEN) {
       const t = getVanillaTranslator("Common.Notification");
       useToastStore.getState().error(t("Forbidden"));

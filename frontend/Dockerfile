@@ -40,6 +40,6 @@ USER node
 
 EXPOSE 3000
 
-# src/proxy.ts reads BACKEND_URL while the server runs, so one image fits any backend, e.g.
+# src/app/api/[...path]/route.ts reads BACKEND_URL while the server runs, so one image fits any backend, e.g.
 #   docker run -e BACKEND_URL=http://backend:8081 ...
 CMD ["node", "server.js"]

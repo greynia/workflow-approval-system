@@ -4,6 +4,8 @@ export const appConfig = {
   apiBaseUrl: "/api",
   routes: {
     login: "/login",
+    // proxy.ts 看到 expired 會先清掉登入 cookie,再導向 /login。
+    sessionExpired: "/login?expired=1",
     home: "/",
     requests: "/requests",
     requestsNew: "/requests/new",
