@@ -74,6 +74,38 @@ class LeaveRulesIntegrationTest {
         assertThat(JsonPath.<List<Integer>>read(detail, "$.approvalSteps[*].approverId")).containsExactly(6, 5);
     }
 
+    @Test
+    void concurrentRequestsNeverLoseABalanceDeduction() throws Exception {
+        Cookie employee = login("wu.junxian@example.com", "SalesRep123!");
+        int usedBefore = usedSickMinutes(employee, 2026);
+
+        List<Integer> statuses = inParallel(IntStream.rangeClosed(2, 5)
+                .mapToObj(day -> (Callable<Integer>) () -> mockMvc.perform(post("/api/requests")
+                                .cookie(employee)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(leaveBody("2026-11-0%dT09:00:00".formatted(day), "2026-11-0%dT18:00:00".formatted(day), 6)))
+                        .andReturn().getResponse().getStatus())
+                .toList());
+
+        assertThat(statuses).contains(201).allMatch(status -> status == 201 || status == 409);
+        long created = statuses.stream().filter(status -> status == 201).count();
+        assertThat(usedSickMinutes(employee, 2026) - usedBefore).isEqualTo((int) created * 480);
+    }
+
+    @Test
+    void firstBalanceLookupOfAYearSurvivesConcurrentRequests() throws Exception {
+        Cookie employee = login("huang.yating@example.com", "password123");
+
+        List<Integer> statuses = inParallel(IntStream.range(0, 6)
+                .mapToObj(i -> (Callable<Integer>) () -> mockMvc.perform(get("/api/requests/balance")
+                                .cookie(employee)
+                                .param("year", "2031"))
+                        .andReturn().getResponse().getStatus())
+                .toList());
+
+        assertThat(statuses).containsOnly(200);
+    }
+
     private <T> List<T> inParallel(List<Callable<T>> calls) throws Exception {
         ExecutorService executor = Executors.newFixedThreadPool(calls.size());
         try {

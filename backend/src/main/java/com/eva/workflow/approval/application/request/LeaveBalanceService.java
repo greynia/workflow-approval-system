@@ -129,8 +129,9 @@ public class LeaveBalanceService {
                 .findByEmployeeIdAndYearAndLeaveType(employeeId, year, leaveType)
                 .orElseGet(() -> {
                     int quota = calculateQuotaMinutes(leaveType, hireDate, year);
-                    return leaveBalanceRepository.save(
-                            LeaveBalanceEntity.create(employeeId, year, leaveType, quota));
+                    leaveBalanceRepository.insertIfAbsent(employeeId, year, leaveType.name(), quota);
+                    return leaveBalanceRepository.findByEmployeeIdAndYearAndLeaveType(employeeId, year, leaveType)
+                            .orElseThrow(() -> new IllegalStateException("Leave balance was not initialised"));
                 });
     }
 
