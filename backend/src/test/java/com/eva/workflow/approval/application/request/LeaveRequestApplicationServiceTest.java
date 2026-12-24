@@ -300,7 +300,6 @@ class LeaveRequestApplicationServiceTest {
         LeaveRequestEntity leaveRequest = leaveRequest(20L, employee(7L, true), employee(6L, true), 480, startTime, endTime);
         leaveRequest.updateStatus(RequestStatus.APPROVED);
         when(leaveRequestRepository.findById(20L)).thenReturn(Optional.of(leaveRequest));
-        when(leaveQuotaEngine.calculateElapsedMinutesByYear(7L, startTime, endTime)).thenReturn(Map.of(2026, 480));
 
         // 10:00 UTC is 18:00 in Taipei: the leave has just ended there, though not by a UTC reading.
         LeaveRequestApplicationService service = serviceAt(Instant.parse("2026-06-01T10:00:00Z"));

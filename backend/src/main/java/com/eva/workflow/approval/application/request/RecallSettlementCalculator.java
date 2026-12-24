@@ -18,6 +18,9 @@ import lombok.RequiredArgsConstructor;
  *
  * <p>The cut-off is when the employee asked for the recall, not when the manager got round to
  * approving it, so a slow approval does not cost the employee leave they never took.
+ *
+ * <p>What is given back is the working time still ahead, not "charged minus worked through": the
+ * holiday calendar may have changed since the leave was booked, and then the two differ.
  */
 @Component
 @RequiredArgsConstructor
@@ -29,23 +32,32 @@ public class RecallSettlementCalculator {
     private final LeaveQuotaEngine leaveQuotaEngine;
 
     public RecallSettlement settle(LeaveRequestEntity leaveRequest, Instant recallRequestedAt) {
-        LocalDateTime requestedAt = roundUpToHalfHour(LocalDateTime.ofInstant(recallRequestedAt, LEAVE_TIME_ZONE));
-        LocalDateTime returnTime = requestedAt.isBefore(leaveRequest.getEndTime()) ? requestedAt : leaveRequest.getEndTime();
-        Map<Integer, Integer> elapsedByYear = leaveQuotaEngine.calculateElapsedMinutesByYear(
-                leaveRequest.getApplicant().getId(), leaveRequest.getStartTime(), returnTime);
+        LocalDateTime startTime = leaveRequest.getStartTime();
+        LocalDateTime endTime = leaveRequest.getEndTime();
+        LocalDateTime requestedAt = roundUpToHalfHour(
+                LocalDateTime.ofInstant(recallRequestedAt, LEAVE_TIME_ZONE));
+        Map<Integer, Integer> chargedByYear = new TreeMap<>(leaveRequest.getMinutesByYear());
 
-        Map<Integer, Integer> takenByYear = new TreeMap<>();
+        if (!requestedAt.isBefore(endTime)) {
+            return new RecallSettlement(endTime, chargedByYear, Map.of());
+        }
+        Long employeeId = leaveRequest.getApplicant().getId();
+        if (leaveQuotaEngine.workingMinutesByYear(employeeId, startTime, requestedAt).isEmpty()) {
+            return new RecallSettlement(requestedAt, Map.of(), chargedByYear);
+        }
+
+        Map<Integer, Integer> takenByYear = new TreeMap<>(chargedByYear);
         Map<Integer, Integer> refundByYear = new TreeMap<>();
-        leaveRequest.getMinutesByYear().forEach((year, charged) -> {
-            int taken = Math.min(charged, elapsedByYear.getOrDefault(year, 0));
-            if (taken > 0) {
-                takenByYear.put(year, taken);
-            }
-            if (charged > taken) {
-                refundByYear.put(year, charged - taken);
+        leaveQuotaEngine.workingMinutesByYear(employeeId, requestedAt, endTime).forEach((year, minutesLeft) -> {
+            // Leave booked before balances were split by year (V25) is charged to its first year in full.
+            int chargedYear = chargedByYear.containsKey(year) ? year : startTime.getYear();
+            int refund = Math.min(minutesLeft, takenByYear.getOrDefault(chargedYear, 0));
+            if (refund > 0) {
+                refundByYear.merge(chargedYear, refund, Integer::sum);
+                takenByYear.computeIfPresent(chargedYear, (y, taken) -> taken > refund ? taken - refund : null);
             }
         });
-        return new RecallSettlement(returnTime, takenByYear, refundByYear);
+        return new RecallSettlement(requestedAt, takenByYear, refundByYear);
     }
 
     private LocalDateTime roundUpToHalfHour(LocalDateTime time) {

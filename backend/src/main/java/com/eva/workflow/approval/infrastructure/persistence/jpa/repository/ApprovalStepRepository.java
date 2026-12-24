@@ -82,6 +82,7 @@ public interface ApprovalStepRepository extends JpaRepository<ApprovalStepEntity
             from ApprovalStepEntity step
             join fetch step.leaveRequest leaveRequest
             join fetch leaveRequest.applicant applicant
+            left join fetch leaveRequest.minutesByYear
             join fetch step.approver
             where step.approver.id = :approverId
               and step.stepType = :stepType

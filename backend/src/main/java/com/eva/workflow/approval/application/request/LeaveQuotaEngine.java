@@ -38,7 +38,7 @@ public class LeaveQuotaEngine {
     public Map<Integer, Integer> calculateMinutesByYear(Long employeeId, LocalDateTime startTime, LocalDateTime endTime) {
         validateRequestWindow(startTime, endTime);
 
-        Map<Integer, Integer> minutesByYear = sumWorkingMinutesByYear(employeeId, startTime, endTime);
+        Map<Integer, Integer> minutesByYear = workingMinutesByYear(employeeId, startTime, endTime);
 
         int totalMinutes = totalMinutes(minutesByYear);
         if (totalMinutes < MINIMUM_UNIT_MINUTES || totalMinutes % MINIMUM_UNIT_MINUTES != 0) {
@@ -48,13 +48,15 @@ public class LeaveQuotaEngine {
         return minutesByYear;
     }
 
-    /** Working minutes of a leave already used up at {@code until}; empty if it has not started. */
+    /**
+     * Working minutes between two times, split by calendar year and without any of the limits on new
+     * requests; empty if there are none.
+     */
     @Transactional(readOnly = true)
-    public Map<Integer, Integer> calculateElapsedMinutesByYear(Long employeeId, LocalDateTime startTime, LocalDateTime until) {
-        return until.isAfter(startTime) ? sumWorkingMinutesByYear(employeeId, startTime, until) : Map.of();
-    }
-
-    private Map<Integer, Integer> sumWorkingMinutesByYear(Long employeeId, LocalDateTime startTime, LocalDateTime endTime) {
+    public Map<Integer, Integer> workingMinutesByYear(Long employeeId, LocalDateTime startTime, LocalDateTime endTime) {
+        if (!endTime.isAfter(startTime)) {
+            return Map.of();
+        }
         CompanyWorkScheduleEntity companySchedule = companyWorkScheduleService.getEffectiveSchedule(startTime.toLocalDate());
 
         EmployeeScheduleEntity employeeSchedule = employeeScheduleService.getActiveSchedule(employeeId, startTime.toLocalDate());

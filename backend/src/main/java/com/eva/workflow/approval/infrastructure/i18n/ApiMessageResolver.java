@@ -48,6 +48,7 @@ public class ApiMessageResolver {
             case "You are not allowed to cancel this leave request" -> "error.leaveRequest.cancelForbidden";
             case "You are not allowed to process this approval step" -> "error.approvalStep.forbidden";
             case "Only pending leave requests can be cancelled" -> "error.leaveRequest.cancelPendingOnly";
+            case "Leave that has already ended cannot be recalled" -> "error.leaveRequest.recallAlreadyEnded";
             case "Approval step has already been processed" -> "error.approvalStep.alreadyProcessed";
             case "Previous approval step has not been completed" -> "error.approvalStep.previousIncomplete";
             case "deputyId is required" -> "error.leaveRequest.deputyRequired";
