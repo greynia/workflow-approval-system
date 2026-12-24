@@ -37,4 +37,15 @@ describe("RecallsPage", () => {
 
     expect(within(await screen.findByRole("dialog")).getByText("16h will be refunded")).toBeInTheDocument();
   });
+
+  it("cuts a long reason short, so the buttons stay in the table", async () => {
+    const recallReason = "客戶臨時要求提前上線需要回公司處理".repeat(10);
+    server.use(
+      http.get("/api/recalls/pending", () => HttpResponse.json([{ ...partlyTakenLeave, recallReason }], { status: 200 })),
+    );
+    renderWithProviders(<RecallsPage />);
+
+    // truncate has no effect on an inline element; the full text stays available as a tooltip.
+    expect(await screen.findByTitle(recallReason)).toHaveClass("block", "truncate");
+  });
 });

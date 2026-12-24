@@ -94,7 +94,9 @@ export default function RecallsPage() {
       id: "recallReason",
       header: t("Table.RecallReason"),
       cell: (row) => (
-        <span className="max-w-[200px] truncate text-muted-foreground">{row.recallReason}</span>
+        <span className="block max-w-[200px] truncate text-muted-foreground" title={row.recallReason}>
+          {row.recallReason}
+        </span>
       ),
     },
   ];
