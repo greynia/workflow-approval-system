@@ -169,6 +169,20 @@ class AuthIntegrationTest {
                 .andExpect(cookie().value("workflow-refresh-token", org.hamcrest.Matchers.not(refreshCookie.getValue())));
     }
 
+    @Test
+    void replayingAUsedRefreshTokenRevokesTheTokensIssuedAfterIt() throws Exception {
+        Cookie firstToken = login("huang.yating@example.com", "password123").getResponse().getCookie("workflow-refresh-token");
+        Cookie secondToken = mockMvc.perform(post("/api/auth/refresh").cookie(firstToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getCookie("workflow-refresh-token");
+
+        mockMvc.perform(post("/api/auth/refresh").cookie(firstToken))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(post("/api/auth/refresh").cookie(secondToken))
+                .andExpect(status().isUnauthorized());
+    }
+
     private Cookie loginAndGetCookie(String email, String password) throws Exception {
         MvcResult result = login(email, password);
         return result.getResponse().getCookie("workflow-token");

@@ -53,7 +53,8 @@ public class AuthService {
         );
     }
 
-    @Transactional
+    // Rejecting a replayed or expired token must not roll back the revocation that goes with it.
+    @Transactional(noRollbackFor = InvalidCredentialsApplicationException.class)
     public AuthResult refresh(String rawRefreshToken) {
         IssuedRefreshToken refreshToken = refreshTokenService.rotate(rawRefreshToken);
         EmployeeEntity employee = refreshToken.employee();

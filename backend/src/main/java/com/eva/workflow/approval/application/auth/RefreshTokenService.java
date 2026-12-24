@@ -39,7 +39,8 @@ public class RefreshTokenService {
         return issue(employee, UUID.randomUUID());
     }
 
-    @Transactional
+    // Rejecting a replayed or expired token must not roll back the revocation that goes with it.
+    @Transactional(noRollbackFor = InvalidCredentialsApplicationException.class)
     public IssuedRefreshToken rotate(String rawToken) {
         if (rawToken == null || rawToken.isBlank()) {
             throw new InvalidCredentialsApplicationException("Invalid refresh token");
