@@ -83,4 +83,30 @@ public interface EmployeeRepository extends JpaRepository<EmployeeEntity, Long> 
             ORDER BY mc.depth
             """, nativeQuery = true)
     List<ManagerChainRow> findManagerChainRows(@Param("employeeId") Long employeeId);
+
+    /**
+     * Every other active manager, highest in the organisation first (the boss, then the managers
+     * reporting to the boss, and so on). Service accounts are excluded by the role filter.
+     */
+    @Query(value = """
+            WITH RECURSIVE organisation AS (
+                SELECT e.id, 0 AS depth
+                FROM employees e
+                WHERE e.manager_id IS NULL
+
+                UNION ALL
+
+                SELECT e.id, o.depth + 1
+                FROM organisation o
+                JOIN employees e ON e.manager_id = o.id
+            )
+            SELECT e.id
+            FROM organisation o
+            JOIN employees e ON e.id = o.id
+            WHERE e.active = TRUE
+              AND e.role IN ('MANAGER', 'ADMIN')
+              AND e.id <> :employeeId
+            ORDER BY o.depth, e.id
+            """, nativeQuery = true)
+    List<Long> findOtherManagerIdsBySeniority(@Param("employeeId") Long employeeId);
 }

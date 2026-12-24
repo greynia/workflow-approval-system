@@ -1,5 +1,6 @@
 package com.eva.workflow.approval.approval;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -246,6 +247,44 @@ class ApprovalIntegrationTest {
                         .content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    void topManagerLeaveIsApprovedByAnotherManager() throws Exception {
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+
+        Long requestId = createRequest(adminCookie, requestBody(
+                "SICK",
+                "2026-08-03T09:00:00",
+                "2026-08-03T18:00:00",
+                "Checkup",
+                8
+        ));
+
+        mockMvc.perform(get("/api/requests/{id}", requestId)
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.approvalSteps[*].stepType", contains("DEPUTY", "MANAGER")))
+                .andExpect(jsonPath("$.approvalSteps[*].approverId", contains(8, 2)));
+    }
+
+    @Test
+    void departmentManagerLongLeaveIsApprovedByTheBossThenAPeerManager() throws Exception {
+        Cookie departmentManagerCookie = loginAndGetCookie("chen.daming@example.com", "ManagerPass123!");
+
+        Long requestId = createRequest(departmentManagerCookie, requestBody(
+                "SICK",
+                "2026-08-10T09:00:00",
+                "2026-08-13T18:00:00",
+                "Surgery",
+                8
+        ));
+
+        // 1 = top of the hierarchy, 3 = the other department manager; 4 and 5 report to the applicant.
+        mockMvc.perform(get("/api/requests/{id}", requestId)
+                        .cookie(departmentManagerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.approvalSteps[*].approverId", contains(8, 1, 3)));
     }
 
     @Test

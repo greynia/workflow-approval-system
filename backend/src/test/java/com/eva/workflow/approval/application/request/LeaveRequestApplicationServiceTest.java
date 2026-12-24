@@ -123,7 +123,7 @@ class LeaveRequestApplicationServiceTest {
                 .thenReturn(false);
         when(leaveRequestRepository.save(any(LeaveRequestEntity.class))).thenReturn(savedLeaveRequest);
         when(workflowRuleAssembler.loadActiveWorkflowRules()).thenReturn(List.of(new ApprovalRule(null, 1440, null, 1)));
-        when(managerChainResolver.resolveEligibleManagerChainIds(applicant)).thenReturn(List.of(5L));
+        when(managerChainResolver.resolveApproverCandidateIds(applicant)).thenReturn(List.of(5L));
         when(approvalFlowEngine.generateSteps(any())).thenReturn(List.of(
                 new ApprovalFlowStep(1, 6L, ApprovalStepType.DEPUTY),
                 new ApprovalFlowStep(2, 5L, ApprovalStepType.MANAGER)
@@ -270,7 +270,7 @@ class LeaveRequestApplicationServiceTest {
         leaveRequest.updateStatus(RequestStatus.APPROVED);
 
         when(leaveRequestRepository.findById(20L)).thenReturn(Optional.of(leaveRequest));
-        when(managerChainResolver.resolveEligibleManagerChainIds(applicant)).thenReturn(List.of(5L));
+        when(managerChainResolver.resolveApproverCandidateIds(applicant)).thenReturn(List.of(5L));
         when(employeeRepository.findById(5L)).thenReturn(Optional.of(directManager));
         when(approvalStepRepository.findByLeaveRequestId(20L)).thenReturn(List.of());
         when(approvalStepRepository.save(any(ApprovalStepEntity.class))).thenAnswer(inv -> inv.getArgument(0));

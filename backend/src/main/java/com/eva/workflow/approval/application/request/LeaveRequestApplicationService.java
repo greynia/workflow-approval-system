@@ -239,12 +239,12 @@ public class LeaveRequestApplicationService {
         }
 
         EmployeeEntity applicant = leaveRequest.getApplicant();
-        List<Long> managerChainIds = managerChainResolver.resolveEligibleManagerChainIds(applicant);
-        if (managerChainIds.isEmpty()) {
-            throw new BadRequestApplicationException("No direct manager found for applicant");
+        List<Long> approverCandidateIds = managerChainResolver.resolveApproverCandidateIds(applicant);
+        if (approverCandidateIds.isEmpty()) {
+            throw new BadRequestApplicationException("No approver found for applicant");
         }
-        EmployeeEntity directManager = employeeRepository.findById(managerChainIds.get(0))
-                .orElseThrow(() -> new ResourceNotFoundApplicationException("Direct manager not found"));
+        EmployeeEntity recallApprover = employeeRepository.findById(approverCandidateIds.get(0))
+                .orElseThrow(() -> new ResourceNotFoundApplicationException("Recall approver not found"));
 
         leaveRequest.updateStatus(RequestStatus.PENDING_RECALL);
         leaveRequest.updateRecallReason(recallReason);
@@ -255,7 +255,7 @@ public class LeaveRequestApplicationService {
                 .orElse(0) + 1;
 
         ApprovalStepEntity recallStep = ApprovalStepEntity.create(
-                leaveRequest, nextStepOrder, directManager, ApprovalStepType.RECALL, StepStatus.PENDING
+                leaveRequest, nextStepOrder, recallApprover, ApprovalStepType.RECALL, StepStatus.PENDING
         );
         approvalStepRepository.save(recallStep);
 
@@ -341,12 +341,12 @@ public class LeaveRequestApplicationService {
 
     private List<ApprovalStepEntity> createApprovalSteps(LeaveRequestEntity leaveRequest, EmployeeEntity applicant) {
         List<ApprovalRule> workflowRules = workflowRuleAssembler.loadActiveWorkflowRules();
-        List<Long> eligibleManagerChainIds = managerChainResolver.resolveEligibleManagerChainIds(applicant);
+        List<Long> approverCandidateIds = managerChainResolver.resolveApproverCandidateIds(applicant);
         ApprovalFlowContext context = new ApprovalFlowContext(
                 applicant.getId(),
                 leaveRequest.getDeputy().getId(),
                 leaveRequest.getDurationMinutes(),
-                eligibleManagerChainIds,
+                approverCandidateIds,
                 workflowRules
         );
 

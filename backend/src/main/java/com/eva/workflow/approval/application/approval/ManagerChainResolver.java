@@ -1,6 +1,8 @@
 package com.eva.workflow.approval.application.approval;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,5 +35,17 @@ public class ManagerChainResolver {
                 .filter(row -> Boolean.TRUE.equals(row.getActive()))
                 .map(EmployeeRepository.ManagerChainRow::getEmployeeId)
                 .toList();
+    }
+
+    /**
+     * Who may approve the applicant's leave, in order of preference: their own manager chain first,
+     * then every other manager from the top of the organisation down. The second part is what lets
+     * people at or near the top take leave, since their own chain is empty or too short.
+     */
+    @Transactional(readOnly = true)
+    public List<Long> resolveApproverCandidateIds(EmployeeEntity applicant) {
+        Set<Long> candidateIds = new LinkedHashSet<>(resolveEligibleManagerChainIds(applicant));
+        candidateIds.addAll(employeeRepository.findOtherManagerIdsBySeniority(applicant.getId()));
+        return List.copyOf(candidateIds);
     }
 }

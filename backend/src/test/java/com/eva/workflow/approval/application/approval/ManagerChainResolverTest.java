@@ -68,6 +68,26 @@ class ManagerChainResolverTest {
         assertThat(managerChainResolver.resolveEligibleManagerChainIds(applicant)).isEmpty();
     }
 
+    @Test
+    void resolveApproverCandidateIdsPutsManagerChainFirstThenOtherManagersWithoutDuplicates() {
+        EmployeeEntity departmentManager = employee(2L, 1L, true);
+
+        when(employeeRepository.findManagerChainRows(2L)).thenReturn(List.of(row(1L, true, false)));
+        when(employeeRepository.findOtherManagerIdsBySeniority(2L)).thenReturn(List.of(1L, 3L, 4L));
+
+        assertThat(managerChainResolver.resolveApproverCandidateIds(departmentManager)).containsExactly(1L, 3L, 4L);
+    }
+
+    @Test
+    void resolveApproverCandidateIdsUsesOtherManagersWhenApplicantIsAtTheTop() {
+        EmployeeEntity topManager = employee(1L, null, true);
+
+        when(employeeRepository.findManagerChainRows(1L)).thenReturn(List.of());
+        when(employeeRepository.findOtherManagerIdsBySeniority(1L)).thenReturn(List.of(2L, 3L));
+
+        assertThat(managerChainResolver.resolveApproverCandidateIds(topManager)).containsExactly(2L, 3L);
+    }
+
     private EmployeeEntity employee(Long id, Long managerId, boolean active) {
         EmployeeEntity entity = newInstance(EmployeeEntity.class);
         setField(entity, "id", id);
