@@ -33,6 +33,7 @@ import com.eva.workflow.approval.application.exception.ResourceNotFoundApplicati
 import com.eva.workflow.approval.application.request.event.LeaveRequestCreatedEvent;
 import com.eva.workflow.approval.common.AuditEntityTypes;
 import com.eva.workflow.approval.common.enums.ApprovalStepType;
+import com.eva.workflow.approval.common.enums.LeaveType;
 import com.eva.workflow.approval.common.enums.StepStatus;
 import com.eva.workflow.approval.common.enums.RequestStatus;
 import com.eva.workflow.approval.common.enums.UserRole;
@@ -66,6 +67,7 @@ public class LeaveRequestApplicationService {
     private final ManagerChainResolver managerChainResolver;
     private final ApprovalFlowEngine approvalFlowEngine;
     private final LeaveQuotaEngine leaveQuotaEngine;
+    private final LeavePolicy leavePolicy;
     private final LeaveBalanceService leaveBalanceService;
     private final RecallSettlementCalculator recallSettlementCalculator;
     private final ApplicationEventPublisher applicationEventPublisher;
@@ -78,10 +80,12 @@ public class LeaveRequestApplicationService {
         EmployeeEntity applicant = findActiveEmployee(authenticatedEmployee.employeeId(), "Applicant not found");
         Map<Integer, Integer> minutesByYear = leaveQuotaEngine.calculateMinutesByYear(
                 applicant.getId(), request.startTime(), request.endTime());
+        int durationMinutes = minutesByYear.values().stream().mapToInt(Integer::intValue).sum();
+        leavePolicy.validateNewLeave(request.type(), request.startTime(), durationMinutes, request.reason());
 
         // Of two submissions that concern the same person, the second waits here and then sees the first.
         employeeRepository.findAllByIdForUpdate(List.of(applicant.getId(), request.deputyId()));
-        validateApplicantIsAvailable(applicant.getId(), request.startTime(), request.endTime());
+        validateApplicantIsAvailable(applicant.getId(), request.type(), request.startTime(), request.endTime());
         EmployeeEntity deputy = resolveDeputy(request.deputyId(), applicant.getId(), request.startTime(), request.endTime());
 
         leaveBalanceService.deductBalance(
@@ -214,6 +218,7 @@ public class LeaveRequestApplicationService {
         if (!RequestStatus.PENDING.equals(leaveRequest.getStatus())) {
             throw new BadRequestApplicationException("Only pending leave requests can be cancelled");
         }
+        leavePolicy.validateCancellable(leaveRequest.getStartTime());
         leaveRequest.updateStatus(RequestStatus.CANCELLED);
         leaveBalanceService.refundBalance(
                 leaveRequest.getApplicant().getId(),
@@ -280,7 +285,7 @@ public class LeaveRequestApplicationService {
     // may INSERT a new LeaveBalanceEntity on first access for a given year/type, requiring a write tx.
     @Transactional
     public List<LeaveBalanceResponse> getLeaveBalances(AuthenticatedEmployee authenticatedEmployee, Integer year) {
-        int targetYear = (year == null) ? java.time.Year.now().getValue() : year;
+        int targetYear = (year == null) ? leavePolicy.now().getYear() : year;
         EmployeeEntity employee = findActiveEmployee(authenticatedEmployee.employeeId(), "Employee not found");
         return leaveBalanceService.getBalances(employee.getId(), employee.getHireDate(), targetYear);
     }
@@ -309,9 +314,16 @@ public class LeaveRequestApplicationService {
                 .orElseThrow(() -> new ResourceNotFoundApplicationException(notFoundMessage));
     }
 
-    private void validateApplicantIsAvailable(Long applicantId, LocalDateTime startTime, LocalDateTime endTime) {
+    private void validateApplicantIsAvailable(
+            Long applicantId, LeaveType type, LocalDateTime startTime, LocalDateTime endTime
+    ) {
         if (leaveRequestRepository.existsOverlappingLeave(applicantId, startTime, endTime, RequestStatus.OCCUPYING)) {
             throw new BadRequestApplicationException("APPLICANT_ON_LEAVE");
+        }
+        // Nobody can plan around falling ill, so covering for a colleague does not rule out sick leave.
+        if (type != LeaveType.SICK
+                && leaveRequestRepository.existsOverlappingLeaveCoveredBy(applicantId, startTime, endTime, RequestStatus.OCCUPYING)) {
+            throw new BadRequestApplicationException("APPLICANT_IS_DEPUTY");
         }
     }
 

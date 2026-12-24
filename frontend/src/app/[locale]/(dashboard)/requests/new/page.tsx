@@ -115,7 +115,7 @@ export default function RequestsNewPage() {
   );
   const canCalculate = hasCompleteWindow && hasAlignedTimes;
 
-  const { data: calculation } = useQuery({
+  const { data: calculation, error: calculationError } = useQuery({
     queryKey: ["requests", "calculate", debouncedStartTime, debouncedEndTime],
     queryFn: () => LeaveService.calculate(debouncedStartTime, debouncedEndTime),
     enabled: canCalculate,
@@ -277,6 +277,11 @@ export default function RequestsNewPage() {
                 ? formatDurationAsHours(calculation?.durationMinutes ?? 0)
                 : "-"}
             </div>
+            {canCalculate && isAxiosError<ApiErrorResponse>(calculationError) && calculationError.response ? (
+              <p className="text-xs text-destructive" role="alert">
+                {calculationError.response.data.message}
+              </p>
+            ) : null}
             {currentBalance ? (
               <p className="text-xs text-muted-foreground">
                 {t("BalanceHint", {

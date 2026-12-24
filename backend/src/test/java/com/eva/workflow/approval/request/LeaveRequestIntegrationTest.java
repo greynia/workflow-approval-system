@@ -8,6 +8,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -124,7 +129,7 @@ class LeaveRequestIntegrationTest {
                 "2026-06-10T09:00:00",
                 "2026-06-12T18:00:00",
                 "Deputy is away",
-                7
+                8
         ));
 
         mockMvc.perform(post("/api/requests")
@@ -172,17 +177,20 @@ class LeaveRequestIntegrationTest {
     @Test
     void cancelPendingRequestMarksStatusCancelledAndSkipsPendingSteps() throws Exception {
         Cookie applicantCookie = loginAndGetCookie("huang.yating@example.com", "password123");
-        assertAnnualBalance(applicantCookie, 2026, 4800, 0, 4800);
+        // Only leave that has not started can be cancelled.
+        LocalDate monday = LocalDate.now().plusYears(3).withMonth(7).with(TemporalAdjusters.firstInMonth(DayOfWeek.MONDAY));
+        int quota = annualQuota(applicantCookie, monday.getYear());
+        assertAnnualBalance(applicantCookie, monday.getYear(), quota, 0);
 
         Long requestId = createRequest(applicantCookie, requestBody(
                 "ANNUAL",
-                "2026-07-01T09:00:00",
-                "2026-07-01T18:00:00",
+                monday + "T09:00:00",
+                monday + "T18:00:00",
                 "Cancelable",
                 6
         ));
 
-        assertAnnualBalance(applicantCookie, 2026, 4800, 480, 4320);
+        assertAnnualBalance(applicantCookie, monday.getYear(), quota, 480);
 
         mockMvc.perform(patch("/api/requests/{id}/cancel", requestId)
                         .cookie(applicantCookie))
@@ -194,7 +202,7 @@ class LeaveRequestIntegrationTest {
                 .andExpect(jsonPath("$.status").value("CANCELLED"))
                 .andExpect(jsonPath("$.approvalSteps[*].status", hasItem("SKIPPED")));
 
-        assertAnnualBalance(applicantCookie, 2026, 4800, 0, 4800);
+        assertAnnualBalance(applicantCookie, monday.getYear(), quota, 0);
     }
 
     @Test
@@ -265,15 +273,24 @@ class LeaveRequestIntegrationTest {
         return requestId.longValue();
     }
 
-    private void assertAnnualBalance(Cookie tokenCookie, int year, int quotaMinutes, int usedMinutes, int remainingMinutes)
-            throws Exception {
+    private void assertAnnualBalance(Cookie tokenCookie, int year, int quotaMinutes, int usedMinutes) throws Exception {
         mockMvc.perform(get("/api/requests/balance")
                         .cookie(tokenCookie)
                         .param("year", String.valueOf(year)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.leaveType == 'ANNUAL')].quotaMinutes").value(hasItem(quotaMinutes)))
                 .andExpect(jsonPath("$[?(@.leaveType == 'ANNUAL')].usedMinutes").value(hasItem(usedMinutes)))
-                .andExpect(jsonPath("$[?(@.leaveType == 'ANNUAL')].remainingMinutes").value(hasItem(remainingMinutes)));
+                .andExpect(jsonPath("$[?(@.leaveType == 'ANNUAL')].remainingMinutes").value(hasItem(quotaMinutes - usedMinutes)));
+    }
+
+    // The quota grows with seniority, so it depends on the year the tests run in.
+    private int annualQuota(Cookie tokenCookie, int year) throws Exception {
+        String balances = mockMvc.perform(get("/api/requests/balance")
+                        .cookie(tokenCookie)
+                        .param("year", String.valueOf(year)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.<List<Integer>>read(balances, "$[?(@.leaveType == 'ANNUAL')].quotaMinutes").get(0);
     }
 
     private Cookie loginAndGetCookie(String email, String password) throws Exception {

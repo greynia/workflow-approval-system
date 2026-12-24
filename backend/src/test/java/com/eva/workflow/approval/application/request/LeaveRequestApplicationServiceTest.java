@@ -3,13 +3,16 @@ package com.eva.workflow.approval.application.request;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -85,9 +88,12 @@ class LeaveRequestApplicationServiceTest {
     @BeforeEach
     void setUp() {
         leaveRequestApplicationService = serviceAt(Instant.parse("2026-04-01T00:00:00Z"));
+        lenient().when(leaveQuotaEngine.dateAfterWorkingDays(any(), anyInt()))
+                .thenAnswer(invocation -> invocation.<LocalDate>getArgument(0).plusDays(invocation.<Integer>getArgument(1)));
     }
 
     private LeaveRequestApplicationService serviceAt(Instant now) {
+        Clock clock = Clock.fixed(now, ZoneOffset.UTC);
         return new LeaveRequestApplicationService(
                 leaveRequestRepository,
                 employeeRepository,
@@ -99,10 +105,11 @@ class LeaveRequestApplicationServiceTest {
                 managerChainResolver,
                 approvalFlowEngine,
                 leaveQuotaEngine,
+                new LeavePolicy(leaveQuotaEngine, clock),
                 leaveBalanceService,
                 new RecallSettlementCalculator(leaveQuotaEngine),
                 applicationEventPublisher,
-                Clock.fixed(now, ZoneOffset.UTC)
+                clock
         );
     }
 

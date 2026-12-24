@@ -158,4 +158,19 @@ describe("RequestsNewPage — submission side effects", () => {
       );
     });
   });
+
+  it("says why the selected dates cannot be booked", async () => {
+    server.use(
+      http.post("/api/requests/calculate", () =>
+        HttpResponse.json(
+          { code: "BAD_REQUEST", message: "A single leave can last at most 14 calendar days" },
+          { status: 400 },
+        )
+      )
+    );
+    const { findByRole, getByRole } = renderWithProviders(<RequestsNewPage />);
+
+    expect(await findByRole("alert")).toHaveTextContent("A single leave can last at most 14 calendar days");
+    expect(getByRole("button", { name: "Submit" })).toBeDisabled();
+  });
 });

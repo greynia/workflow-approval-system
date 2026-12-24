@@ -2,7 +2,6 @@ package com.eva.workflow.approval.application.request;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.TreeMap;
@@ -26,16 +25,13 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class RecallSettlementCalculator {
 
-    // Leave times are stored as Taipei wall-clock time.
-    private static final ZoneId LEAVE_TIME_ZONE = ZoneId.of("Asia/Taipei");
-
     private final LeaveQuotaEngine leaveQuotaEngine;
 
     public RecallSettlement settle(LeaveRequestEntity leaveRequest, Instant recallRequestedAt) {
         LocalDateTime startTime = leaveRequest.getStartTime();
         LocalDateTime endTime = leaveRequest.getEndTime();
         LocalDateTime requestedAt = roundUpToHalfHour(
-                LocalDateTime.ofInstant(recallRequestedAt, LEAVE_TIME_ZONE));
+                LocalDateTime.ofInstant(recallRequestedAt, LeavePolicy.LEAVE_TIME_ZONE));
         Map<Integer, Integer> chargedByYear = new TreeMap<>(leaveRequest.getMinutesByYear());
 
         if (!requestedAt.isBefore(endTime)) {

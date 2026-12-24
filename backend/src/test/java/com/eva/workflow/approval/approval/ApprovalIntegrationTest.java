@@ -9,6 +9,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Map;
 
@@ -165,17 +168,20 @@ class ApprovalIntegrationTest {
         Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "password123");
         Cookie managerCookie = loginAndGetCookie("zhang.meiling@example.com", "password123");
 
-        assertAnnualBalance(employeeCookie, 2026, 4800, 0, 4800);
+        // Annual leave has to be requested in advance.
+        LocalDate monday = LocalDate.now().plusYears(2).withMonth(7).with(TemporalAdjusters.firstInMonth(DayOfWeek.MONDAY));
+        int quota = annualQuota(employeeCookie, monday.getYear());
+        assertAnnualBalance(employeeCookie, monday.getYear(), quota, 0);
 
         Long requestId = createRequest(employeeCookie, requestBody(
                 "ANNUAL",
-                "2026-07-06T09:00:00",
-                "2026-07-08T18:00:00",
+                monday + "T09:00:00",
+                monday.plusDays(2) + "T18:00:00",
                 "Need coverage",
                 6
         ));
 
-        assertAnnualBalance(employeeCookie, 2026, 4800, 1440, 3360);
+        assertAnnualBalance(employeeCookie, monday.getYear(), quota, 1440);
 
         mockMvc.perform(post("/api/approvals/{stepId}/reject", getPendingStepId(deputyCookie, requestId))
                         .cookie(deputyCookie)
@@ -199,7 +205,7 @@ class ApprovalIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].requestId", not(hasItem(requestId.intValue()))));
 
-        assertAnnualBalance(employeeCookie, 2026, 4800, 0, 4800);
+        assertAnnualBalance(employeeCookie, monday.getYear(), quota, 0);
     }
 
     @Test
@@ -409,14 +415,23 @@ class ApprovalIntegrationTest {
         return ((Number) items.get(index).get("id")).longValue();
     }
 
-    private void assertAnnualBalance(Cookie tokenCookie, int year, int quotaMinutes, int usedMinutes, int remainingMinutes)
-            throws Exception {
+    private void assertAnnualBalance(Cookie tokenCookie, int year, int quotaMinutes, int usedMinutes) throws Exception {
         mockMvc.perform(get("/api/requests/balance")
                         .cookie(tokenCookie)
                         .param("year", String.valueOf(year)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.leaveType == 'ANNUAL')].quotaMinutes").value(hasItem(quotaMinutes)))
                 .andExpect(jsonPath("$[?(@.leaveType == 'ANNUAL')].usedMinutes").value(hasItem(usedMinutes)))
-                .andExpect(jsonPath("$[?(@.leaveType == 'ANNUAL')].remainingMinutes").value(hasItem(remainingMinutes)));
+                .andExpect(jsonPath("$[?(@.leaveType == 'ANNUAL')].remainingMinutes").value(hasItem(quotaMinutes - usedMinutes)));
+    }
+
+    // The quota grows with seniority, so it depends on the year the tests run in.
+    private int annualQuota(Cookie tokenCookie, int year) throws Exception {
+        String balances = mockMvc.perform(get("/api/requests/balance")
+                        .cookie(tokenCookie)
+                        .param("year", String.valueOf(year)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.<List<Integer>>read(balances, "$[?(@.leaveType == 'ANNUAL')].quotaMinutes").get(0);
     }
 }

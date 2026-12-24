@@ -70,7 +70,7 @@ class EmployeeIntegrationTest {
                         .cookie(deputyCookie)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody(
-                                "ANNUAL",
+                                "SICK",
                                 "2026-10-13T09:00:00",
                                 "2026-10-15T18:00:00",
                                 "Deputy is away",

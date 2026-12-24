@@ -11,6 +11,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.temporal.Temporal;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
@@ -89,20 +90,24 @@ class LeaveRulesIntegrationTest {
     @Test
     void crossYearLeaveIsChargedToTheYearEachDayFallsIn() throws Exception {
         Cookie employee = login("li.jianguo@example.com", "password123");
-        int usedBefore2026 = usedSickMinutes(employee, 2026);
-        int usedBefore2027 = usedSickMinutes(employee, 2027);
+        int firstYear = LocalDate.now(TAIPEI).getYear() + 1;
+        LocalDate start = LocalDate.of(firstYear, 12, 25);
+        LocalDate end = LocalDate.of(firstYear + 1, 1, 7);
+        int usedBeforeFirstYear = usedSickMinutes(employee, firstYear);
+        int usedBeforeSecondYear = usedSickMinutes(employee, firstYear + 1);
 
-        Long requestId = createLeave(employee, "2026-12-30T09:00:00", "2027-01-05T18:00:00", 8);
-        int duration = JsonPath.read(getDetail(employee, requestId), "$.durationMinutes");
+        Long requestId = createLeave(employee, start.atTime(9, 0).toString(), end.atTime(18, 0).toString(), 8);
 
-        assertThat(usedSickMinutes(employee, 2026) - usedBefore2026).isEqualTo(2 * 480);
-        assertThat(usedSickMinutes(employee, 2027) - usedBefore2027).isEqualTo(duration - 2 * 480).isPositive();
+        assertThat(usedSickMinutes(employee, firstYear) - usedBeforeFirstYear)
+                .isEqualTo(480 * weekdays(start, LocalDate.of(firstYear, 12, 31)));
+        assertThat(usedSickMinutes(employee, firstYear + 1) - usedBeforeSecondYear)
+                .isEqualTo(480 * weekdays(LocalDate.of(firstYear + 1, 1, 1), end));
 
         mockMvc.perform(patch("/api/requests/{id}/cancel", requestId).cookie(employee))
                 .andExpect(status().isNoContent());
 
-        assertThat(usedSickMinutes(employee, 2026)).isEqualTo(usedBefore2026);
-        assertThat(usedSickMinutes(employee, 2027)).isEqualTo(usedBefore2027);
+        assertThat(usedSickMinutes(employee, firstYear)).isEqualTo(usedBeforeFirstYear);
+        assertThat(usedSickMinutes(employee, firstYear + 1)).isEqualTo(usedBeforeSecondYear);
     }
 
     @Test
@@ -144,10 +149,9 @@ class LeaveRulesIntegrationTest {
         Cookie manager = login("chen.daming@example.com", "password123");
         Cookie boss = login("admin@example.com", "password123");
 
-        // From Monday of last week to Friday of next week, so "now" is always in the middle.
-        LocalDate monday = LocalDate.now(TAIPEI).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-        LocalDateTime start = monday.minusWeeks(1).atTime(9, 0);
-        LocalDateTime end = monday.plusWeeks(1).plusDays(4).atTime(18, 0);
+        // The longest leave allowed, with "now" in the middle: at least 4 working days on either side.
+        LocalDateTime start = LocalDate.now(TAIPEI).minusDays(6).atTime(9, 0);
+        LocalDateTime end = LocalDate.now(TAIPEI).plusDays(7).atTime(18, 0);
         int usedBefore = usedSickMinutes(employee, start.getYear(), end.getYear());
 
         Long requestId = createLeave(employee, start.toString(), end.toString(), 8);
@@ -169,7 +173,7 @@ class LeaveRulesIntegrationTest {
         String recalled = getDetail(employee, requestId);
         int takenMinutes = JsonPath.read(recalled, "$.durationMinutes");
         assertThat(JsonPath.<String>read(recalled, "$.status")).isEqualTo("APPROVED");
-        assertThat(takenMinutes).isBetween(5 * 480, 10 * 480);
+        assertThat(takenMinutes).isBetween(4 * 480, 5 * 480);
         assertThat(LocalDateTime.parse(JsonPath.read(recalled, "$.endTime"))).isBefore(end);
         assertThat(usedSickMinutes(employee, start.getYear(), end.getYear()) - usedBefore).isEqualTo(takenMinutes);
     }
@@ -199,6 +203,91 @@ class LeaveRulesIntegrationTest {
     }
 
     @Test
+    void aSingleLeaveLastsAtMostFourteenCalendarDays() throws Exception {
+        Cookie employee = login("huang.yating@example.com", "password123");
+        LocalDate start = futureMonday(20);
+
+        calculate(employee, start.atTime(9, 0), start.plusDays(13).atTime(18, 0)).andExpect(status().isOk());
+        calculate(employee, start.atTime(9, 0), start.plusDays(14).atTime(18, 0))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("A single leave can last at most 14 calendar days, weekends included"));
+        create(employee, "SICK", start.atTime(9, 0), start.plusDays(14).atTime(18, 0), "too long", 6)
+                .andExpect(status().isBadRequest());
+        // Used to walk through every one of the 2.9 million days.
+        calculate(employee, LocalDateTime.of(2000, 1, 1, 9, 0), LocalDateTime.of(9999, 1, 1, 18, 0))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void annualLeaveIsAtLeastHalfADay() throws Exception {
+        Cookie employee = login("huang.yating@example.com", "password123");
+        LocalDate day = futureMonday(22);
+
+        create(employee, "ANNUAL", day.atTime(9, 0), day.atTime(12, 30), "short", 6)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Annual leave must be at least half a day (4 hours)"));
+        create(employee, "ANNUAL", day.atTime(9, 0), day.atTime(14, 0), "half a day", 6)
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void lateLeaveIsRefusedUnlessItIsSickLeaveOrExplained() throws Exception {
+        Cookie employee = login("wang.zhiwei@example.com", "password123");
+        LocalDate day = LocalDate.now(TAIPEI).plusDays(1).with(this::sameOrNextWeekday);
+
+        create(employee, "ANNUAL", day.atTime(9, 0), day.atTime(18, 0), "trip", 8)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "Annual leave must be requested 3 working days ahead, or 10 working days ahead for 4 days or more"));
+        create(employee, "PERSONAL", day.atTime(9, 0), day.atTime(10, 0), "  ", 8)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("A reason is required for leave that was not requested in advance"));
+        create(employee, "PERSONAL", day.atTime(9, 0), day.atTime(10, 0), "burst pipe at home", 8)
+                .andExpect(status().isCreated());
+        create(employee, "SICK", day.atTime(10, 0), day.atTime(11, 0), null, 8)
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void pendingLeaveCannotBeCancelledOnceItHasStarted() throws Exception {
+        Cookie employee = login("huang.yating@example.com", "password123");
+        LocalDate day = LocalDate.now(TAIPEI).minusDays(7).with(this::sameOrNextWeekday);
+        Long requestId = createLeave(employee, day.atTime(9, 0).toString(), day.atTime(18, 0).toString(), 9);
+        int used = usedSickMinutes(employee, day.getYear());
+
+        mockMvc.perform(patch("/api/requests/{id}/cancel", requestId).cookie(employee))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "Leave that has already started cannot be cancelled. Please ask your manager to reject it"));
+
+        assertThat(JsonPath.<String>read(getDetail(employee, requestId), "$.status")).isEqualTo("PENDING");
+        assertThat(usedSickMinutes(employee, day.getYear())).isEqualTo(used);
+    }
+
+    @Test
+    void deputyCanOnlyTakeSickLeaveWhileCoveringForSomeone() throws Exception {
+        Cookie employee = login("huang.yating@example.com", "password123");
+        Cookie deputy = login("li.jianguo@example.com", "password123");
+        LocalDate day = futureMonday(24);
+        Long covered = createLeave(employee, day.atTime(9, 0).toString(), day.plusDays(1).atTime(18, 0).toString(), 6);
+
+        for (String type : List.of("ANNUAL", "PERSONAL", "OTHER")) {
+            create(deputy, type, day.plusDays(1).atTime(9, 0), day.plusDays(2).atTime(18, 0), "also away", 8)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value(
+                            "You are covering for a colleague during the selected period, so only sick leave can be requested"));
+        }
+        create(deputy, "SICK", day.atTime(9, 0), day.atTime(18, 0), "flu", 8)
+                .andExpect(status().isCreated());
+        create(deputy, "PERSONAL", day.plusDays(2).atTime(9, 0), day.plusDays(2).atTime(18, 0), "the day after", 8)
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(patch("/api/requests/{id}/cancel", covered).cookie(employee)).andExpect(status().isNoContent());
+        create(deputy, "PERSONAL", day.plusDays(1).atTime(9, 0), day.plusDays(1).atTime(18, 0), "no longer covering", 8)
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void simultaneousSubmissionsCannotBookTheSameDayTwice() throws Exception {
         Cookie employee = login("zhou.yijun@example.com", "password123");
         LocalDate day = futureMonday(26);
@@ -210,6 +299,23 @@ class LeaveRulesIntegrationTest {
                 .toList());
 
         assertThat(statuses).containsExactlyInAnyOrder(201, 400, 400, 400);
+    }
+
+    @Test
+    void anEmployeeAndTheirDeputyCannotBookTheSameDaySimultaneously() throws Exception {
+        Cookie employee = login("zhou.yijun@example.com", "password123");
+        Cookie deputy = login("wu.junxian@example.com", "password123");
+
+        for (int week = 28; week < 32; week++) {
+            LocalDate day = futureMonday(week);
+            List<Integer> statuses = inParallel(List.of(
+                    () -> create(employee, "SICK", day.atTime(9, 0), day.atTime(18, 0), "covered by deputy", 8)
+                            .andReturn().getResponse().getStatus(),
+                    () -> create(deputy, "PERSONAL", day.atTime(9, 0), day.atTime(18, 0), "deputy is away", 9)
+                            .andReturn().getResponse().getStatus()));
+
+            assertThat(statuses).containsExactlyInAnyOrder(201, 400);
+        }
     }
 
     @Test
@@ -245,6 +351,22 @@ class LeaveRulesIntegrationTest {
 
     private LocalDate futureMonday(int weeksAhead) {
         return LocalDate.now(TAIPEI).plusWeeks(weeksAhead).with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
+    }
+
+    private Temporal sameOrNextWeekday(Temporal day) {
+        LocalDate date = LocalDate.from(day);
+        return date.getDayOfWeek().getValue() > 5 ? date.with(TemporalAdjusters.next(DayOfWeek.MONDAY)) : date;
+    }
+
+    private int weekdays(LocalDate from, LocalDate to) {
+        return (int) from.datesUntil(to.plusDays(1)).filter(day -> day.getDayOfWeek().getValue() <= 5).count();
+    }
+
+    private ResultActions calculate(Cookie cookie, LocalDateTime startTime, LocalDateTime endTime) throws Exception {
+        return mockMvc.perform(post("/api/requests/calculate")
+                .cookie(cookie)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"startTime\": \"%s\", \"endTime\": \"%s\"}".formatted(startTime, endTime)));
     }
 
     private ResultActions create(

@@ -24,6 +24,9 @@ public class LeaveQuotaEngine {
 
     private static final int MINIMUM_UNIT_MINUTES = 30;
 
+    // Only matters if no working days are left on the calendar; the search must end somewhere.
+    private static final int WORKING_DAY_SEARCH_LIMIT = 90;
+
     private final CompanyWorkScheduleService companyWorkScheduleService;
     private final HolidayCalendarService holidayCalendarService;
     private final EmployeeScheduleService employeeScheduleService;
@@ -46,6 +49,22 @@ public class LeaveQuotaEngine {
         }
 
         return minutesByYear;
+    }
+
+    /** The first date with at least {@code workingDays} working days before it, counting from {@code from} on. */
+    @Transactional(readOnly = true)
+    public LocalDate dateAfterWorkingDays(LocalDate from, int workingDays) {
+        String workDays = companyWorkScheduleService.getEffectiveSchedule(from).getWorkDays();
+        LocalDate limit = from.plusDays(WORKING_DAY_SEARCH_LIMIT);
+        Set<LocalDate> holidays = holidayCalendarService.getHolidayDatesBetween(from, limit);
+
+        LocalDate date = from;
+        for (int remaining = workingDays; remaining > 0 && date.isBefore(limit); date = date.plusDays(1)) {
+            if (!holidays.contains(date) && !isNonWorkingDay(date.getDayOfWeek(), workDays)) {
+                remaining--;
+            }
+        }
+        return date;
     }
 
     /**
@@ -104,6 +123,9 @@ public class LeaveQuotaEngine {
     private void validateRequestWindow(LocalDateTime startTime, LocalDateTime endTime) {
         if (!endTime.isAfter(startTime)) {
             throw new BadRequestApplicationException("endTime must be after startTime");
+        }
+        if (ChronoUnit.DAYS.between(startTime.toLocalDate(), endTime.toLocalDate()) >= LeavePolicy.MAX_CALENDAR_DAYS) {
+            throw new BadRequestApplicationException("LEAVE_TOO_LONG");
         }
         if (!isHalfHourAligned(startTime.toLocalTime()) || !isHalfHourAligned(endTime.toLocalTime())) {
             throw new BadRequestApplicationException("INVALID_DURATION_UNIT");

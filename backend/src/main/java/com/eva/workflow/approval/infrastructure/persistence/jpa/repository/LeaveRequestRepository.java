@@ -35,6 +35,21 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequestEntity
     );
 
     @Query("""
+            select case when count(r) > 0 then true else false end
+            from LeaveRequestEntity r
+            where r.deputy.id = :employeeId
+            and r.status in :statuses
+            and r.startTime < :endTime
+            and r.endTime > :startTime
+            """)
+    boolean existsOverlappingLeaveCoveredBy(
+            @Param("employeeId") Long employeeId,
+            @Param("startTime") LocalDateTime startTime,
+            @Param("endTime") LocalDateTime endTime,
+            @Param("statuses") List<RequestStatus> statuses
+    );
+
+    @Query("""
             select count(r) from LeaveRequestEntity r
             where r.applicant.id = :applicantId
             and r.id <> :excludedRequestId
