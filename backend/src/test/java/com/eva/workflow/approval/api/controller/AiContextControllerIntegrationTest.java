@@ -122,7 +122,7 @@ class AiContextControllerIntegrationTest {
     @Test
     void adminCanAlsoReadContextAndRuleEvaluation() throws Exception {
         Long requestId = seedRequestWithApprovalStep(REGULAR_APPLICANT_ID);
-        Cookie cookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie cookie = loginAndGetCookie("admin@example.com", "password123");
 
         mockMvc.perform(get("/api/ai/requests/{id}/context", requestId).cookie(cookie))
                 .andExpect(status().isOk());

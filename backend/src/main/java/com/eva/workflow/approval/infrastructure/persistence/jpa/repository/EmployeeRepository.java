@@ -26,6 +26,8 @@ public interface EmployeeRepository extends JpaRepository<EmployeeEntity, Long> 
 
     List<EmployeeEntity> findByManagerId(Long managerId);
 
+    List<EmployeeEntity> findByPasswordHash(String passwordHash);
+
     List<EmployeeEntity> findByActiveTrueAndIdNotOrderByNameAsc(Long employeeId);
 
     Optional<EmployeeEntity> findFirstByDepartmentIdAndRoleAndActiveTrue(Long departmentId, UserRole role);

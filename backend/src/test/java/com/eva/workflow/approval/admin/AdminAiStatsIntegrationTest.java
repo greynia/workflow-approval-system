@@ -82,7 +82,7 @@ class AdminAiStatsIntegrationTest {
         seedCompleted(AiProvider.RULE_ENGINE, false, 0, 0, 0, singleAttempt());
         seedFailed(AiProvider.GEMINI, AiReviewErrorCode.PROVIDER_UNAVAILABLE);
 
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
 
         mockMvc.perform(get("/api/admin/ai/stats").cookie(adminCookie))
                 .andExpect(status().isOk())
@@ -103,7 +103,7 @@ class AdminAiStatsIntegrationTest {
         seedReviewWithStatus(AiProvider.LOCAL, AiReviewStatus.FAILED, 10, 5, 1000, singleAttempt());
         Instant to = Instant.now().plusSeconds(1);
 
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
 
         mockMvc.perform(get("/api/admin/ai/stats")
                         .param("from", from.toString())
@@ -122,7 +122,7 @@ class AdminAiStatsIntegrationTest {
         seedFailed(AiProvider.RULE_ENGINE, AiReviewErrorCode.RULE_ENGINE_FAILED);
         seedFailed(AiProvider.RULE_ENGINE, AiReviewErrorCode.RULE_ENGINE_FAILED);
 
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
 
         mockMvc.perform(get("/api/admin/ai/recent-failures").cookie(adminCookie))
                 .andExpect(status().isOk())
@@ -137,7 +137,7 @@ class AdminAiStatsIntegrationTest {
     void recentFailuresToleratesMalformedAttemptsJson() throws Exception {
         AiReviewEntity malformed = seedCompleted(AiProvider.GEMINI, true, 120, 60, 500, "{}");
 
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
 
         mockMvc.perform(get("/api/admin/ai/recent-failures")
                         .param("limit", "1")
@@ -149,7 +149,7 @@ class AdminAiStatsIntegrationTest {
 
     @Test
     void recentFailuresClampsLimitToAllowedRange() throws Exception {
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
 
         mockMvc.perform(get("/api/admin/ai/recent-failures").param("limit", "999").cookie(adminCookie))
                 .andExpect(status().isOk())

@@ -76,7 +76,7 @@ class LeaveRulesIntegrationTest {
 
     @Test
     void crossYearLeaveIsChargedToTheYearEachDayFallsIn() throws Exception {
-        Cookie employee = login("li.jianguo@example.com", "FrontendDev123!");
+        Cookie employee = login("li.jianguo@example.com", "password123");
         int usedBefore2026 = usedSickMinutes(employee, 2026);
         int usedBefore2027 = usedSickMinutes(employee, 2027);
 
@@ -95,7 +95,7 @@ class LeaveRulesIntegrationTest {
 
     @Test
     void concurrentRequestsNeverLoseABalanceDeduction() throws Exception {
-        Cookie employee = login("wu.junxian@example.com", "SalesRep123!");
+        Cookie employee = login("wu.junxian@example.com", "password123");
         int usedBefore = usedSickMinutes(employee, 2026);
 
         List<Integer> statuses = inParallel(IntStream.rangeClosed(2, 5)
@@ -127,10 +127,10 @@ class LeaveRulesIntegrationTest {
 
     @Test
     void recallingALeaveInProgressRefundsOnlyTheRestAndOnlyAfterApproval() throws Exception {
-        Cookie employee = login("zhang.meiling@example.com", "BackendLead123!");
-        Cookie deputy = login("wu.junxian@example.com", "SalesRep123!");
-        Cookie manager = login("chen.daming@example.com", "ManagerPass123!");
-        Cookie boss = login("admin@example.com", "AdminPass123!");
+        Cookie employee = login("zhang.meiling@example.com", "password123");
+        Cookie deputy = login("wu.junxian@example.com", "password123");
+        Cookie manager = login("chen.daming@example.com", "password123");
+        Cookie boss = login("admin@example.com", "password123");
 
         // From Monday of last week to Friday of next week, so "now" is always in the middle.
         LocalDate monday = LocalDate.now(TAIPEI).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
@@ -165,8 +165,8 @@ class LeaveRulesIntegrationTest {
     @Test
     void recallStepCannotBeDecidedThroughTheOrdinaryApprovalEndpoint() throws Exception {
         Cookie employee = login("huang.yating@example.com", "password123");
-        Cookie deputy = login("li.jianguo@example.com", "FrontendDev123!");
-        Cookie manager = login("zhang.meiling@example.com", "BackendLead123!");
+        Cookie deputy = login("li.jianguo@example.com", "password123");
+        Cookie manager = login("zhang.meiling@example.com", "password123");
         LocalDate day = LocalDate.now(TAIPEI).plusDays(60).with(TemporalAdjusters.nextOrSame(DayOfWeek.TUESDAY));
 
         Long requestId = createLeave(employee, day.atTime(9, 0).toString(), day.atTime(18, 0).toString(), 6);

@@ -37,7 +37,7 @@ class AdminPromptIntegrationTest {
 
     @Test
     void adminListsSeededPromptTemplates() throws Exception {
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
 
         mockMvc.perform(get("/api/admin/prompts").cookie(adminCookie))
                 .andExpect(status().isOk())

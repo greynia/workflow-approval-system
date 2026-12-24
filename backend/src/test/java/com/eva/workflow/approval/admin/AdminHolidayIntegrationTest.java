@@ -67,7 +67,7 @@ class AdminHolidayIntegrationTest {
 
     @Test
     void getHolidays_returnsEmptyListForUnusedYear() throws Exception {
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
 
         mockMvc.perform(get("/api/admin/holidays")
                         .cookie(adminCookie)
@@ -78,7 +78,7 @@ class AdminHolidayIntegrationTest {
 
     @Test
     void getHolidays_defaultsToCurrentTaipeiYear() throws Exception {
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
 
         mockMvc.perform(post("/api/admin/holidays")
                         .cookie(adminCookie)
@@ -111,7 +111,7 @@ class AdminHolidayIntegrationTest {
 
     @Test
     void addHoliday_createsHolidayAndReturns201() throws Exception {
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
 
         mockMvc.perform(post("/api/admin/holidays")
                         .cookie(adminCookie)
@@ -128,7 +128,7 @@ class AdminHolidayIntegrationTest {
 
     @Test
     void addHoliday_rejectsDuplicateDate() throws Exception {
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
         String body = """
                 {"date": "2096-07-04", "name": "自訂假日"}
                 """;
@@ -151,7 +151,7 @@ class AdminHolidayIntegrationTest {
 
     @Test
     void deleteHoliday_returns204AndHolidayIsGone() throws Exception {
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
 
         MvcResult created = mockMvc.perform(post("/api/admin/holidays")
                         .cookie(adminCookie)
@@ -177,7 +177,7 @@ class AdminHolidayIntegrationTest {
 
     @Test
     void deleteHoliday_returns404ForUnknownId() throws Exception {
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
 
         mockMvc.perform(delete("/api/admin/holidays/9999999")
                         .cookie(adminCookie))
@@ -188,7 +188,7 @@ class AdminHolidayIntegrationTest {
 
     @Test
     void importHolidays_insertsNewHolidaysAndSkipsExisting() throws Exception {
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
 
         mockMvc.perform(post("/api/admin/holidays")
                         .cookie(adminCookie)
@@ -220,7 +220,7 @@ class AdminHolidayIntegrationTest {
 
     @Test
     void importHolidays_isIdempotentOnRepeatCall() throws Exception {
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
 
         Mockito.when(calendarApiClient.fetchHolidaysForYear(2093)).thenReturn(List.of(
                 new TaiwanCalendarApiClient.TaiwanCalendarDay("20930101", "三", true, "元旦")
@@ -243,7 +243,7 @@ class AdminHolidayIntegrationTest {
 
     @Test
     void importHolidays_defaultsToCurrentTaipeiYear() throws Exception {
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
 
         Mockito.when(calendarApiClient.fetchHolidaysForYear(2027)).thenReturn(List.of(
                 new TaiwanCalendarApiClient.TaiwanCalendarDay("20270101", "五", true, "元旦")

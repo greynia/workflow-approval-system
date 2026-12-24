@@ -36,7 +36,7 @@ class PolicySearchIntegrationTest {
 
     @Test
     void privilegedCallerGetsRerankedPolicyMatches() throws Exception {
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
 
         mockMvc.perform(get("/api/ai/policy-search")
                         .param("query", "新進員工請假限制與高風險審核")
@@ -56,7 +56,7 @@ class PolicySearchIntegrationTest {
 
     @Test
     void topKIsClampedToFinalTopK() throws Exception {
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
 
         mockMvc.perform(get("/api/ai/policy-search")
                         .param("query", "請假")
@@ -69,7 +69,7 @@ class PolicySearchIntegrationTest {
 
     @Test
     void irrelevantQueryYieldsNoMatchesAfterMinScore() throws Exception {
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
 
         mockMvc.perform(get("/api/ai/policy-search")
                         .param("query", "披薩義大利麵漢堡薯條可樂")
@@ -81,7 +81,7 @@ class PolicySearchIntegrationTest {
 
     @Test
     void blankQueryIsRejected() throws Exception {
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
 
         mockMvc.perform(get("/api/ai/policy-search")
                         .param("query", "  ")

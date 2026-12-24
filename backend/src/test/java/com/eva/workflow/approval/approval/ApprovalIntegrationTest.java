@@ -37,8 +37,8 @@ class ApprovalIntegrationTest {
     @Test
     void pendingListReturnsDeputyStepBeforeManager() throws Exception {
         Cookie employeeCookie = loginAndGetCookie("huang.yating@example.com", "password123");
-        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "FrontendDev123!");
-        Cookie managerCookie = loginAndGetCookie("zhang.meiling@example.com", "BackendLead123!");
+        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "password123");
+        Cookie managerCookie = loginAndGetCookie("zhang.meiling@example.com", "password123");
 
         Long requestId = createRequest(employeeCookie, requestBody(
                 "SICK",
@@ -63,8 +63,8 @@ class ApprovalIntegrationTest {
     @Test
     void approveDeputyThenManagerMarksShortRequestApproved() throws Exception {
         Cookie employeeCookie = loginAndGetCookie("huang.yating@example.com", "password123");
-        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "FrontendDev123!");
-        Cookie managerCookie = loginAndGetCookie("zhang.meiling@example.com", "BackendLead123!");
+        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "password123");
+        Cookie managerCookie = loginAndGetCookie("zhang.meiling@example.com", "password123");
 
         Long requestId = createRequest(employeeCookie, requestBody(
                 "SICK",
@@ -96,9 +96,9 @@ class ApprovalIntegrationTest {
     @Test
     void approveDeputyThenTwoManagersMarksLongRequestApproved() throws Exception {
         Cookie employeeCookie = loginAndGetCookie("huang.yating@example.com", "password123");
-        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "FrontendDev123!");
-        Cookie firstManagerCookie = loginAndGetCookie("zhang.meiling@example.com", "BackendLead123!");
-        Cookie secondManagerCookie = loginAndGetCookie("chen.daming@example.com", "ManagerPass123!");
+        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "password123");
+        Cookie firstManagerCookie = loginAndGetCookie("zhang.meiling@example.com", "password123");
+        Cookie secondManagerCookie = loginAndGetCookie("chen.daming@example.com", "password123");
 
         Long requestId = createRequest(employeeCookie, requestBody(
                 "SICK",
@@ -128,8 +128,8 @@ class ApprovalIntegrationTest {
     @Test
     void secondManagerCannotSeeOrProcessStepBeforePreviousStepsComplete() throws Exception {
         Cookie employeeCookie = loginAndGetCookie("huang.yating@example.com", "password123");
-        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "FrontendDev123!");
-        Cookie secondManagerCookie = loginAndGetCookie("chen.daming@example.com", "ManagerPass123!");
+        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "password123");
+        Cookie secondManagerCookie = loginAndGetCookie("chen.daming@example.com", "password123");
 
         Long requestId = createRequest(employeeCookie, requestBody(
                 "SICK",
@@ -162,8 +162,8 @@ class ApprovalIntegrationTest {
     @Test
     void deputyRejectRequestMarksRequestRejectedAndSkipsRemainingSteps() throws Exception {
         Cookie employeeCookie = loginAndGetCookie("huang.yating@example.com", "password123");
-        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "FrontendDev123!");
-        Cookie managerCookie = loginAndGetCookie("zhang.meiling@example.com", "BackendLead123!");
+        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "password123");
+        Cookie managerCookie = loginAndGetCookie("zhang.meiling@example.com", "password123");
 
         assertAnnualBalance(employeeCookie, 2026, 4800, 0, 4800);
 
@@ -205,8 +205,8 @@ class ApprovalIntegrationTest {
     @Test
     void approveReturnsForbiddenWhenActorIsNotApprover() throws Exception {
         Cookie employeeCookie = loginAndGetCookie("huang.yating@example.com", "password123");
-        Cookie otherEmployeeCookie = loginAndGetCookie("wu.junxian@example.com", "SalesRep123!");
-        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "FrontendDev123!");
+        Cookie otherEmployeeCookie = loginAndGetCookie("wu.junxian@example.com", "password123");
+        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "password123");
 
         Long requestId = createRequest(employeeCookie, requestBody(
                 "PERSONAL",
@@ -229,7 +229,7 @@ class ApprovalIntegrationTest {
     @Test
     void approveReturnsBadRequestWhenStepAlreadyProcessed() throws Exception {
         Cookie employeeCookie = loginAndGetCookie("huang.yating@example.com", "password123");
-        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "FrontendDev123!");
+        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "password123");
 
         Long requestId = createRequest(employeeCookie, requestBody(
                 "SICK",
@@ -252,7 +252,7 @@ class ApprovalIntegrationTest {
 
     @Test
     void topManagerLeaveIsApprovedByAnotherManager() throws Exception {
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
 
         Long requestId = createRequest(adminCookie, requestBody(
                 "SICK",
@@ -271,7 +271,7 @@ class ApprovalIntegrationTest {
 
     @Test
     void departmentManagerLongLeaveIsApprovedByTheBossThenAPeerManager() throws Exception {
-        Cookie departmentManagerCookie = loginAndGetCookie("chen.daming@example.com", "ManagerPass123!");
+        Cookie departmentManagerCookie = loginAndGetCookie("chen.daming@example.com", "password123");
 
         Long requestId = createRequest(departmentManagerCookie, requestBody(
                 "SICK",
@@ -291,8 +291,8 @@ class ApprovalIntegrationTest {
     @Test
     void finishedLeaveCannotBeRecalled() throws Exception {
         Cookie employeeCookie = loginAndGetCookie("huang.yating@example.com", "password123");
-        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "FrontendDev123!");
-        Cookie managerCookie = loginAndGetCookie("zhang.meiling@example.com", "BackendLead123!");
+        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "password123");
+        Cookie managerCookie = loginAndGetCookie("zhang.meiling@example.com", "password123");
 
         Long requestId = createRequest(employeeCookie, requestBody(
                 "SICK",
@@ -322,7 +322,7 @@ class ApprovalIntegrationTest {
 
     @Test
     void personalLeaveBalanceSeededBeforeTheQuotaChangeIsRaisedToFourteenDays() throws Exception {
-        Cookie employeeCookie = loginAndGetCookie("wu.junxian@example.com", "SalesRep123!");
+        Cookie employeeCookie = loginAndGetCookie("wu.junxian@example.com", "password123");
 
         mockMvc.perform(get("/api/requests/balance")
                         .cookie(employeeCookie)

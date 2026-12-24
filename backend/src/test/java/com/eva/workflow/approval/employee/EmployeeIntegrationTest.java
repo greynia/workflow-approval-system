@@ -64,7 +64,7 @@ class EmployeeIntegrationTest {
     @Test
     void availableDeputiesExcludesEmployeesWithOverlappingLeave() throws Exception {
         Cookie applicantCookie = loginAndGetCookie("huang.yating@example.com", "password123");
-        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "FrontendDev123!");
+        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "password123");
 
         mockMvc.perform(post("/api/requests")
                         .cookie(deputyCookie)

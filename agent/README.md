@@ -39,9 +39,8 @@ pip install -r requirements.txt
 `pyproject.toml` remains the dependency source of truth; `requirements.txt`
 delegates to it so the package lists cannot drift.
 
-`AGENT_PASSWORD` = the `ai-agent@system.local` password, which equals the
-`huang.yating@example.com` (EMP007) demo password (same bcrypt hash). Recover it
-from `docs/01_development_roadmap.md` via git history, or reset it with a migration.
+`AGENT_PASSWORD` = the `ai-agent@system.local` password: the value the backend was given
+as `app.seed-accounts.password` (`APP_SEED_ACCOUNTS_PASSWORD`). Without it the account is locked.
 
 ## Run
 

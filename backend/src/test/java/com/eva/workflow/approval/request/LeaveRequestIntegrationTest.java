@@ -116,7 +116,7 @@ class LeaveRequestIntegrationTest {
 
     @Test
     void createRejectsDeputyWhenDeputyHasOverlappingLeave() throws Exception {
-        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "FrontendDev123!");
+        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "password123");
         Cookie applicantCookie = loginAndGetCookie("huang.yating@example.com", "password123");
 
         createRequest(deputyCookie, requestBody(
@@ -200,7 +200,7 @@ class LeaveRequestIntegrationTest {
     @Test
     void aiReviewCompletesAndReturnsHardRuleFlagsForCreatedRequest() throws Exception {
         Cookie applicantCookie = loginAndGetCookie("zhou.yijun@example.com", "password123");
-        Cookie managerCookie = loginAndGetCookie("zhang.meiling@example.com", "BackendLead123!");
+        Cookie managerCookie = loginAndGetCookie("zhang.meiling@example.com", "password123");
 
         Long requestId = createRequest(applicantCookie, requestBody(
                 "PERSONAL",

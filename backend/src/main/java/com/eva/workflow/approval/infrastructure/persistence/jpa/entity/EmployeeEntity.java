@@ -30,6 +30,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class EmployeeEntity {
 
+    /** Not a valid hash, so no password matches it. */
+    public static final String LOCKED_PASSWORD_HASH = "!";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -70,6 +73,10 @@ public class EmployeeEntity {
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    public void unlock(String newPasswordHash) {
+        this.passwordHash = newPasswordHash;
+    }
 
     public void setPreferredLocale(String preferredLocale) {
         this.preferredLocale = preferredLocale;

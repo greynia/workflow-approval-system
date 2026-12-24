@@ -32,9 +32,9 @@ class AdminAuditLogIntegrationTest {
 
     @Test
     void adminCanQueryAuditLogsWithPaginationAndFilters() throws Exception {
-        Cookie adminCookie = loginAndGetCookie("admin@example.com", "AdminPass123!");
+        Cookie adminCookie = loginAndGetCookie("admin@example.com", "password123");
         Cookie employeeCookie = loginAndGetCookie("huang.yating@example.com", "password123");
-        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "FrontendDev123!");
+        Cookie deputyCookie = loginAndGetCookie("li.jianguo@example.com", "password123");
 
         Long requestId = createRequest(employeeCookie, requestBody(
                 "SICK",
