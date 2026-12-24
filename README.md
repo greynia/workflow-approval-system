@@ -94,7 +94,8 @@ Ollama (`llama3.1:8b`, local fallback), Jina (`jina-reranker-v2-base-multilingua
 ## Getting started
 
 ```bash
-# 1. Config — copy the examples and fill in DB credentials (+ optional Gemini key)
+# 1. Config — copy the examples and fill in DB credentials, app.jwt.secret and
+#    app.seed-accounts.password (+ optional Gemini key)
 cp backend/.env.example backend/.env
 cp backend/src/main/resources/application-local.properties.example \
    backend/src/main/resources/application-local.properties
@@ -109,12 +110,17 @@ cd backend && docker compose up -d
 cd frontend && npm install && npm run dev
 ```
 
+`app.jwt.secret` has no default: the backend refuses to start without a private one. The seeded demo
+accounts are locked until `app.seed-accounts.password` is set, which then becomes their password.
+When deploying, pass both as `APP_JWT_SECRET` and `APP_SEED_ACCOUNTS_PASSWORD`, and serve the app
+over https, because the session cookies are `Secure`.
+
 To drive the tools from Claude Code, install [`uv`](https://docs.astral.sh/uv/), sync the agent
 environment, and approve the MCP server:
 
 ```bash
 uv --directory agent sync
-cp agent/.env.example agent/.env       # set AGENT_PASSWORD
+cp agent/.env.example agent/.env       # set AGENT_PASSWORD (= app.seed-accounts.password)
 claude                                 # from the repo root, run /mcp to approve "workflow"
 ```
 
