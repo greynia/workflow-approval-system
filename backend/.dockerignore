@@ -1,0 +1,24 @@
+# Build output — the image builds this itself, and copying a host-built target/
+# in would both bloat the context and risk shipping a stale jar.
+target/
+
+# Local-only configuration. application.properties imports this optionally, so a
+# developer's copy must never be baked into an image.
+src/main/resources/application-local.properties
+.env
+.env.*
+!.env.example
+
+# Local dev database, not part of the image
+compose.yaml
+compose.override.yaml
+
+# VCS and editor noise
+.git
+.gitignore
+.vscode/
+.idea/
+*.iml
+
+# Docs
+README.md

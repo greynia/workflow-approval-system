@@ -1,0 +1,26 @@
+# Recreated inside the image by `uv sync`; a host venv has the wrong platform's
+# binaries baked in.
+.venv/
+
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Test-only, not part of the runtime image (the CI job runs these from source)
+tests/
+evals/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# VCS and editor noise
+.git
+.gitignore
+.vscode/
+.idea/
+
+README.md
