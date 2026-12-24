@@ -1,9 +1,11 @@
 import { act, screen, waitFor } from "@testing-library/react";
+import { Profiler } from "react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { server } from "@/mocks/server";
 import { useAuthStore } from "@/stores/auth-store";
 import { useUnsavedChangesStore } from "@/stores/unsaved-changes-store";
+import { useToastStore } from "@/stores/toast-store";
 import ApprovalsPage from "@/app/[locale]/(dashboard)/approvals/page";
 import { renderWithProviders } from "./test-utils";
 import type { PendingApproval } from "@/types/approval";
@@ -53,6 +55,7 @@ const mockDeputyApprovals: PendingApproval[] = [
 ];
 
 beforeEach(() => {
+  useToastStore.setState({ toasts: [] });
   useAuthStore.setState({
     user: { employeeId: 2, name: "Mina Manager", role: "MANAGER", permissions: ["request.view", "request.create", "request.edit", "approval.view", "approval.approve", "employee.view", "balance.view"] },
   });
@@ -69,6 +72,26 @@ beforeEach(() => {
 });
 
 describe("ApprovalsPage", () => {
+  it("does not rerender when the toast queue changes", async () => {
+    let pageCommits = 0;
+
+    renderWithProviders(
+      <Profiler id="approvals-page" onRender={() => { pageCommits += 1; }}>
+        <ApprovalsPage />
+      </Profiler>
+    );
+    await waitFor(() => {
+      expect(screen.getAllByText("Alice Chen").length).toBeGreaterThan(0);
+    });
+    pageCommits = 0;
+
+    act(() => {
+      useToastStore.getState().info("Unrelated notification");
+    });
+
+    expect(pageCommits).toBe(0);
+  });
+
   it("shows loading skeleton initially", () => {
     renderWithProviders(<ApprovalsPage />);
     // Skeletons are pulse divs — they render before the query resolves

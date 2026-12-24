@@ -27,7 +27,7 @@ interface Props {
 
 export function AdjustBalanceDialog({ open, balance, onClose, onSuccess }: Props) {
   const t = useTranslations("Admin.LeaveBalance");
-  const toast = useToastStore();
+  const showErrorToast = useToastStore((state) => state.error);
 
   const [quotaDays, setQuotaDays] = useState("");
   const [reason, setReason] = useState("");
@@ -59,7 +59,7 @@ export function AdjustBalanceDialog({ open, balance, onClose, onSuccess }: Props
       onClose();
     },
     onError: () => {
-      toast.error(t("AdjustError"));
+      showErrorToast(t("AdjustError"));
     },
   });
 

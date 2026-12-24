@@ -32,7 +32,8 @@ function formatDays(minutes: number): string {
 export default function AdminLeaveBalancesPage() {
   const t = useTranslations("Admin.LeaveBalance");
   const tLeaveType = useTranslations("Requests.Detail");
-  const toast = useToastStore();
+  const showSuccessToast = useToastStore((state) => state.success);
+  const showErrorToast = useToastStore((state) => state.error);
   const queryClient = useQueryClient();
 
   const [filters, setFilters] = useState<AdminLeaveBalanceFilters>({
@@ -54,7 +55,7 @@ export default function AdminLeaveBalancesPage() {
       LeaveService.initYearBalances({ year }),
     onSuccess: (result, variables) => {
       queryClient.invalidateQueries({ queryKey: ["admin", "leave-balances"] });
-      toast.success(
+      showSuccessToast(
         t("InitSuccess", {
           initialized: result.initialized,
           skipped: result.skipped,
@@ -64,7 +65,7 @@ export default function AdminLeaveBalancesPage() {
       setShowInitDialog(false);
     },
     onError: () => {
-      toast.error(t("InitError"));
+      showErrorToast(t("InitError"));
     },
   });
 

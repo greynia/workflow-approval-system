@@ -26,7 +26,8 @@ function formatDate(date: string): string {
 export default function ApprovalsPage() {
   const t = useTranslations("Approvals.List");
   const formatDuration = useFormatDurationAsHours();
-  const toast = useToastStore();
+  const showSuccessToast = useToastStore((state) => state.success);
+  const showErrorToast = useToastStore((state) => state.error);
   const queryClient = useQueryClient();
 
   const [approveTarget, setApproveTarget] = useState<PendingApproval | null>(null);
@@ -48,13 +49,13 @@ export default function ApprovalsPage() {
       ApprovalService.approve(stepId, {}),
     onSuccess: (_data, variables) => {
       invalidateAfterAction();
-      toast.success(
+      showSuccessToast(
         t(variables.isDeputy ? "DeputyApproveSuccess" : "ApproveSuccess"),
       );
       setApproveTarget(null);
     },
     onError: () => {
-      toast.error(t("ActionError"));
+      showErrorToast(t("ActionError"));
     },
   });
 
@@ -69,13 +70,13 @@ export default function ApprovalsPage() {
     }) => ApprovalService.reject(stepId, { comment }),
     onSuccess: (_data, variables) => {
       invalidateAfterAction();
-      toast.success(
+      showSuccessToast(
         t(variables.isDeputy ? "DeputyRejectSuccess" : "RejectSuccess"),
       );
       setRejectTarget(null);
     },
     onError: () => {
-      toast.error(t("ActionError"));
+      showErrorToast(t("ActionError"));
     },
   });
 
