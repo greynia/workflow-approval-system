@@ -6,11 +6,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.eva.workflow.approval.api.dto.common.ErrorResponse;
 import com.eva.workflow.approval.application.exception.ApplicationConfigurationException;
@@ -87,6 +90,36 @@ public class ApiExceptionHandler {
                 .body(new ErrorResponse(
                         "MISSING_PARAMETER",
                         messageResolver.resolve("error.MISSING_PARAMETER", new Object[]{exception.getParameterName()}, "Required parameter '" + exception.getParameterName() + "' is missing."),
+                        requestId(request)
+                ));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleParameterTypeMismatch(MethodArgumentTypeMismatchException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ErrorResponse(
+                        "INVALID_PARAMETER",
+                        messageResolver.resolve("error.INVALID_PARAMETER", new Object[]{exception.getName()}, "Parameter '" + exception.getName() + "' has an invalid format."),
+                        requestId(request)
+                ));
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleUnknownPath(NoResourceFoundException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ErrorResponse(
+                        "RESOURCE_NOT_FOUND",
+                        messageResolver.resolve("error.RESOURCE_NOT_FOUND", null, "Resource not found"),
+                        requestId(request)
+                ));
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                .body(new ErrorResponse(
+                        "UNSUPPORTED_MEDIA_TYPE",
+                        messageResolver.resolve("error.UNSUPPORTED_MEDIA_TYPE", null, "Content type is not supported."),
                         requestId(request)
                 ));
     }

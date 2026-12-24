@@ -261,8 +261,7 @@
 						<!--
 						AiPolicyController is @ConditionalOnProperty on the Gemini key, so
 						without one /api/ai/policy-search is never mapped and
-						PolicySearchIntegrationTest gets 500s from the static-resource
-						fallback.
+						PolicySearchIntegrationTest gets 404s.
 
 						The key below is a placeholder that only satisfies the
 						conditional - no request ever reaches Google, because the
