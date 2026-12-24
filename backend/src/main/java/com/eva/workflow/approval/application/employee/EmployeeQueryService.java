@@ -52,7 +52,7 @@ public class EmployeeQueryService {
                         authenticatedEmployee.employeeId(),
                         startTime,
                         endTime,
-                        List.of(RequestStatus.APPROVED, RequestStatus.PENDING)
+                        RequestStatus.OCCUPYING
                 ).stream()
                 .filter(employee -> matchesQuery(employee.getName(), employee.getEmployeeNo(), normalizedQuery))
                 .map(employee -> new EmployeeSummaryResponse(

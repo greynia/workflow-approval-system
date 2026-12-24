@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.DayOfWeek;
@@ -20,7 +21,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,10 +32,15 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 
 import com.eva.workflow.approval.TestcontainersConfiguration;
 import com.eva.workflow.approval.application.approval.WorkflowRuleAssembler;
+import com.eva.workflow.approval.common.enums.ApprovalStepType;
+import com.eva.workflow.approval.common.enums.StepStatus;
 import com.eva.workflow.approval.domain.approval.model.ApprovalRule;
+import com.eva.workflow.approval.infrastructure.persistence.jpa.entity.ApprovalStepEntity;
+import com.eva.workflow.approval.infrastructure.persistence.jpa.repository.ApprovalStepRepository;
 import com.jayway.jsonpath.JsonPath;
 
 import jakarta.servlet.http.Cookie;
@@ -49,6 +58,9 @@ class LeaveRulesIntegrationTest {
 
     @Autowired
     private WorkflowRuleAssembler workflowRuleAssembler;
+
+    @Autowired
+    private ApprovalStepRepository approvalStepRepository;
 
     @Test
     void everyBookableDurationMatchesAWorkflowRule() {
@@ -184,6 +196,66 @@ class LeaveRulesIntegrationTest {
         }
 
         assertThat(JsonPath.<String>read(getDetail(employee, requestId), "$.status")).isEqualTo("PENDING_RECALL");
+    }
+
+    @Test
+    void simultaneousSubmissionsCannotBookTheSameDayTwice() throws Exception {
+        Cookie employee = login("zhou.yijun@example.com", "password123");
+        LocalDate day = futureMonday(26);
+
+        List<Integer> statuses = inParallel(IntStream.range(0, 4)
+                .mapToObj(i -> (Callable<Integer>) () ->
+                        create(employee, "SICK", day.atTime(9, 0), day.atTime(18, 0), "double click", 7)
+                                .andReturn().getResponse().getStatus())
+                .toList());
+
+        assertThat(statuses).containsExactlyInAnyOrder(201, 400, 400, 400);
+    }
+
+    @Test
+    void leaveWaitingForARecallDecisionStillOccupiesItsDays() throws Exception {
+        Cookie employee = login("huang.yating@example.com", "password123");
+        Cookie manager = login("zhang.meiling@example.com", "password123");
+        LocalDate day = futureMonday(34);
+        Long requestId = createLeave(employee, day.atTime(9, 0).toString(), day.atTime(18, 0).toString(), 6);
+        approvePendingStep(login("li.jianguo@example.com", "password123"), requestId);
+        approvePendingStep(manager, requestId);
+        requestRecall(employee, requestId);
+
+        // If the manager rejects the recall, the first leave is approved again.
+        create(employee, "SICK", day.atTime(9, 0), day.atTime(18, 0), "same day again", 6)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Applicant is already on leave for the selected period"));
+
+        List<ApprovalStepEntity> pendingRecalls = approvalStepRepository.findByApproverIdAndStepTypeAndStatus(
+                5L, ApprovalStepType.RECALL, StepStatus.PENDING);
+        assertThat(pendingRecalls).isNotEmpty()
+                .allMatch(step -> Hibernate.isInitialized(step.getLeaveRequest().getMinutesByYear()), "loads the minutes in one query")
+                .doesNotHaveDuplicates();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1", "2101", "999999999"})
+    void balanceIsOnlyAvailableForPlausibleYears(String year) throws Exception {
+        mockMvc.perform(get("/api/requests/balance")
+                        .cookie(login("huang.yating@example.com", "password123"))
+                        .param("year", year))
+                .andExpect(status().isBadRequest());
+    }
+
+    private LocalDate futureMonday(int weeksAhead) {
+        return LocalDate.now(TAIPEI).plusWeeks(weeksAhead).with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
+    }
+
+    private ResultActions create(
+            Cookie cookie, String type, LocalDateTime startTime, LocalDateTime endTime, String reason, int deputyId
+    ) throws Exception {
+        return mockMvc.perform(post("/api/requests")
+                .cookie(cookie)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"type": "%s", "startTime": "%s", "endTime": "%s", "reason": %s, "deputyId": %d}
+                        """.formatted(type, startTime, endTime, reason == null ? null : '"' + reason + '"', deputyId)));
     }
 
     private <T> List<T> inParallel(List<Callable<T>> calls) throws Exception {

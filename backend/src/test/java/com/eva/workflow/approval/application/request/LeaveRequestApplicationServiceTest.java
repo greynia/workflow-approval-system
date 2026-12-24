@@ -126,9 +126,9 @@ class LeaveRequestApplicationServiceTest {
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(applicant));
         when(employeeRepository.findById(6L)).thenReturn(Optional.of(deputy));
         when(leaveQuotaEngine.calculateMinutesByYear(7L, startTime, endTime)).thenReturn(Map.of(2026, 1440));
-        when(leaveRequestRepository.existsOverlappingLeave(7L, startTime, endTime, List.of(RequestStatus.APPROVED, RequestStatus.PENDING)))
+        when(leaveRequestRepository.existsOverlappingLeave(7L, startTime, endTime, RequestStatus.OCCUPYING))
                 .thenReturn(false);
-        when(leaveRequestRepository.existsOverlappingLeave(6L, startTime, endTime, List.of(RequestStatus.APPROVED, RequestStatus.PENDING)))
+        when(leaveRequestRepository.existsOverlappingLeave(6L, startTime, endTime, RequestStatus.OCCUPYING))
                 .thenReturn(false);
         when(leaveRequestRepository.save(any(LeaveRequestEntity.class))).thenReturn(savedLeaveRequest);
         when(workflowRuleAssembler.loadActiveWorkflowRules()).thenReturn(List.of(new ApprovalRule(null, 1440, null, 1)));
@@ -180,9 +180,9 @@ class LeaveRequestApplicationServiceTest {
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(applicant));
         when(employeeRepository.findById(6L)).thenReturn(Optional.of(deputy));
         when(leaveQuotaEngine.calculateMinutesByYear(7L, startTime, endTime)).thenReturn(Map.of(2026, 1440));
-        when(leaveRequestRepository.existsOverlappingLeave(7L, startTime, endTime, List.of(RequestStatus.APPROVED, RequestStatus.PENDING)))
+        when(leaveRequestRepository.existsOverlappingLeave(7L, startTime, endTime, RequestStatus.OCCUPYING))
                 .thenReturn(false);
-        when(leaveRequestRepository.existsOverlappingLeave(6L, startTime, endTime, List.of(RequestStatus.APPROVED, RequestStatus.PENDING)))
+        when(leaveRequestRepository.existsOverlappingLeave(6L, startTime, endTime, RequestStatus.OCCUPYING))
                 .thenReturn(true);
 
         assertThatThrownBy(() -> leaveRequestApplicationService.createRequest(authenticatedEmployee, request))
@@ -201,7 +201,7 @@ class LeaveRequestApplicationServiceTest {
 
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(applicant));
         when(leaveQuotaEngine.calculateMinutesByYear(7L, startTime, endTime)).thenReturn(Map.of(2026, 480));
-        when(leaveRequestRepository.existsOverlappingLeave(7L, startTime, endTime, List.of(RequestStatus.APPROVED, RequestStatus.PENDING)))
+        when(leaveRequestRepository.existsOverlappingLeave(7L, startTime, endTime, RequestStatus.OCCUPYING))
                 .thenReturn(true);
 
         assertThatThrownBy(() -> leaveRequestApplicationService.createRequest(authenticatedEmployee, request))
@@ -220,7 +220,7 @@ class LeaveRequestApplicationServiceTest {
 
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(applicant));
         when(leaveQuotaEngine.calculateMinutesByYear(7L, startTime, endTime)).thenReturn(Map.of(2026, 480));
-        when(leaveRequestRepository.existsOverlappingLeave(7L, startTime, endTime, List.of(RequestStatus.APPROVED, RequestStatus.PENDING)))
+        when(leaveRequestRepository.existsOverlappingLeave(7L, startTime, endTime, RequestStatus.OCCUPYING))
                 .thenReturn(false);
 
         assertThatThrownBy(() -> leaveRequestApplicationService.createRequest(authenticatedEmployee, request))

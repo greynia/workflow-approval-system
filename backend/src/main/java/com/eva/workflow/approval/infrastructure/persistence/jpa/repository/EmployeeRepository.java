@@ -5,12 +5,15 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.eva.workflow.approval.common.enums.RequestStatus;
 import com.eva.workflow.approval.common.enums.UserRole;
 import com.eva.workflow.approval.infrastructure.persistence.jpa.entity.EmployeeEntity;
+
+import jakarta.persistence.LockModeType;
 
 public interface EmployeeRepository extends JpaRepository<EmployeeEntity, Long> {
 
@@ -27,6 +30,11 @@ public interface EmployeeRepository extends JpaRepository<EmployeeEntity, Long> 
     List<EmployeeEntity> findByManagerId(Long managerId);
 
     List<EmployeeEntity> findByPasswordHash(String passwordHash);
+
+    /** Locks the rows until the transaction ends, always in id order so that two callers cannot deadlock. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from EmployeeEntity e where e.id in :ids order by e.id")
+    List<EmployeeEntity> findAllByIdForUpdate(@Param("ids") List<Long> ids);
 
     List<EmployeeEntity> findByActiveTrueAndIdNotOrderByNameAsc(Long employeeId);
 

@@ -78,7 +78,10 @@ public class LeaveRequestApplicationService {
         EmployeeEntity applicant = findActiveEmployee(authenticatedEmployee.employeeId(), "Applicant not found");
         Map<Integer, Integer> minutesByYear = leaveQuotaEngine.calculateMinutesByYear(
                 applicant.getId(), request.startTime(), request.endTime());
-        validateApplicantHasNoOverlappingLeave(applicant.getId(), request.startTime(), request.endTime());
+
+        // Of two submissions that concern the same person, the second waits here and then sees the first.
+        employeeRepository.findAllByIdForUpdate(List.of(applicant.getId(), request.deputyId()));
+        validateApplicantIsAvailable(applicant.getId(), request.startTime(), request.endTime());
         EmployeeEntity deputy = resolveDeputy(request.deputyId(), applicant.getId(), request.startTime(), request.endTime());
 
         leaveBalanceService.deductBalance(
@@ -276,8 +279,8 @@ public class LeaveRequestApplicationService {
     // @Transactional (not readOnly) — getOrInitBalance() inside leaveBalanceService.getBalances()
     // may INSERT a new LeaveBalanceEntity on first access for a given year/type, requiring a write tx.
     @Transactional
-    public List<LeaveBalanceResponse> getLeaveBalances(AuthenticatedEmployee authenticatedEmployee, int year) {
-        int targetYear = (year == 0) ? java.time.Year.now().getValue() : year;
+    public List<LeaveBalanceResponse> getLeaveBalances(AuthenticatedEmployee authenticatedEmployee, Integer year) {
+        int targetYear = (year == null) ? java.time.Year.now().getValue() : year;
         EmployeeEntity employee = findActiveEmployee(authenticatedEmployee.employeeId(), "Employee not found");
         return leaveBalanceService.getBalances(employee.getId(), employee.getHireDate(), targetYear);
     }
@@ -306,11 +309,8 @@ public class LeaveRequestApplicationService {
                 .orElseThrow(() -> new ResourceNotFoundApplicationException(notFoundMessage));
     }
 
-    private void validateApplicantHasNoOverlappingLeave(Long applicantId, LocalDateTime startTime, LocalDateTime endTime) {
-        boolean hasConflict = leaveRequestRepository.existsOverlappingLeave(
-                applicantId, startTime, endTime, List.of(RequestStatus.APPROVED, RequestStatus.PENDING)
-        );
-        if (hasConflict) {
+    private void validateApplicantIsAvailable(Long applicantId, LocalDateTime startTime, LocalDateTime endTime) {
+        if (leaveRequestRepository.existsOverlappingLeave(applicantId, startTime, endTime, RequestStatus.OCCUPYING)) {
             throw new BadRequestApplicationException("APPLICANT_ON_LEAVE");
         }
     }
@@ -320,10 +320,7 @@ public class LeaveRequestApplicationService {
             throw new BadRequestApplicationException("deputyId cannot be the same as applicant");
         }
         EmployeeEntity deputy = findActiveEmployee(deputyId, "Deputy not found");
-        boolean hasConflict = leaveRequestRepository.existsOverlappingLeave(
-                deputyId, startTime, endTime, List.of(RequestStatus.APPROVED, RequestStatus.PENDING)
-        );
-        if (hasConflict) {
+        if (leaveRequestRepository.existsOverlappingLeave(deputyId, startTime, endTime, RequestStatus.OCCUPYING)) {
             throw new BadRequestApplicationException("DEPUTY_ON_LEAVE");
         }
         return deputy;

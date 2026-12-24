@@ -117,7 +117,7 @@ public class LeaveRequestController {
     @GetMapping("/balance")
     public ResponseEntity<List<LeaveBalanceResponse>> balance(
             Authentication authentication,
-            @RequestParam(defaultValue = "0") @Min(0) int year
+            @RequestParam(required = false) @Min(2000) @Max(2100) Integer year
     ) {
         AuthenticatedEmployee authenticatedEmployee = (AuthenticatedEmployee) authentication.getPrincipal();
         return ResponseEntity.ok(leaveRequestApplicationService.getLeaveBalances(authenticatedEmployee, year));
