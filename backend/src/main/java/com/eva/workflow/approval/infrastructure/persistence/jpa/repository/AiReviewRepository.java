@@ -6,8 +6,10 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.eva.workflow.approval.common.enums.AiReviewStatus;
 import com.eva.workflow.approval.infrastructure.persistence.jpa.entity.AiReviewEntity;
@@ -17,6 +19,33 @@ public interface AiReviewRepository extends JpaRepository<AiReviewEntity, Long> 
     Optional<AiReviewEntity> findByRequestId(Long requestId);
 
     List<AiReviewEntity> findByStatus(AiReviewStatus status);
+
+    /**
+     * Reviews that will not finish by themselves: those that never started although the leave still
+     * waits for a decision, and those still PENDING, both since before {@code before}.
+     */
+    @Query("""
+            SELECT r.id AS requestId, a.id AS reviewId, r.applicant.preferredLocale AS applicantLocale
+            FROM LeaveRequestEntity r LEFT JOIN AiReviewEntity a ON a.requestId = r.id
+            WHERE (a.id IS NULL
+                   AND r.status = com.eva.workflow.approval.common.enums.RequestStatus.PENDING
+                   AND r.createdAt < :before)
+               OR (a.status = com.eva.workflow.approval.common.enums.AiReviewStatus.PENDING
+                   AND a.createdAt < :before)
+            ORDER BY r.id
+            """)
+    List<LostAiReviewRow> findLost(@Param("before") Instant before);
+
+    /** Removes the empty row of an interrupted review. Returns 0 if it is no longer that. */
+    @Transactional
+    @Modifying
+    @Query("""
+            DELETE FROM AiReviewEntity a
+            WHERE a.id = :id
+              AND a.status = com.eva.workflow.approval.common.enums.AiReviewStatus.PENDING
+              AND a.createdAt < :before
+            """)
+    int deleteInterrupted(@Param("id") Long id, @Param("before") Instant before);
 
     @Query("""
             SELECT a.provider AS provider,

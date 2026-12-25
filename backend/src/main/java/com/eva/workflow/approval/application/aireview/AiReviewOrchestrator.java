@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import com.eva.workflow.approval.application.policy.PolicyRetrieval;
@@ -55,7 +56,13 @@ public class AiReviewOrchestrator {
 
     public void review(Long requestId, String locale) {
         AiReviewEntity entity = AiReviewEntity.createPending(requestId);
-        aiReviewRepository.save(entity);
+        try {
+            aiReviewRepository.save(entity);
+        } catch (DataIntegrityViolationException e) {
+            // One row per request: whoever inserts it runs the review.
+            log.info("AI review for requestId={} was already started", requestId);
+            return;
+        }
 
         ReviewSnapshot snapshot;
         try {
