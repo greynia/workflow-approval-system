@@ -91,7 +91,7 @@ public class AiReviewOrchestrator {
                 providerReview = reviewWithFallback(snapshot, flags, locale, policy.context(), requestId);
             }
             AiReviewResult finalResult =
-                    enforceHardRuleFloor(providerReview.result(), flags, policyReferences);
+                    enforceHardRuleFloor(providerReview.result(), flags, policyReferences, locale);
 
             entity.markCompleted(
                     finalResult.summary(),
@@ -200,14 +200,18 @@ public class AiReviewOrchestrator {
     }
 
     private AiReviewResult enforceHardRuleFloor(
-            AiReviewResult result, List<HardRuleFlag> flags, List<PolicyReference> policyReferences) {
+            AiReviewResult result, List<HardRuleFlag> flags, List<PolicyReference> policyReferences, String locale) {
         RiskLevel hardRuleRiskLevel = hardRuleEngine.highestRiskLevel(flags);
         RiskLevel riskLevel = max(result.riskLevel(), hardRuleRiskLevel);
         List<String> riskReasons = mergeRiskReasons(result.riskReasons(), flags, riskLevel);
         AiRecommendation recommendation = result.recommendation();
+        String recommendationReason = result.recommendationReason();
 
-        if (riskLevel == RiskLevel.HIGH && recommendation == AiRecommendation.APPROVE) {
+        // The applicant writes part of the prompt and could talk the model into an approval, so its word
+        // alone does not clear a flagged request. Its reason would argue for that approval, so it goes too.
+        if (riskLevel != RiskLevel.LOW && recommendation == AiRecommendation.APPROVE) {
             recommendation = AiRecommendation.REVIEW_CAREFULLY;
+            recommendationReason = reviewCarefullyReason(isTraditionalChinese(locale));
         }
 
         return new AiReviewResult(
@@ -215,7 +219,7 @@ public class AiReviewOrchestrator {
                 riskLevel,
                 riskReasons,
                 recommendation,
-                result.recommendationReason(),
+                recommendationReason,
                 result.modelName(),
                 result.promptVersion(),
                 result.promptTemplateId(),
@@ -306,7 +310,7 @@ public class AiReviewOrchestrator {
                     riskLevel,
                     riskReasons,
                     recommendation,
-                    "系統已保留規則判斷，建議主管依注意事項審慎評估後再處理。",
+                    reviewCarefullyReason(zh),
                     RULE_ENGINE_MODEL,
                     "rule-fallback-v1",
                     null,
@@ -326,7 +330,7 @@ public class AiReviewOrchestrator {
                 riskLevel,
                 riskReasons,
                 recommendation,
-                "The system preserved the rule-based assessment; the approver should review the listed risk flags before taking action.",
+                reviewCarefullyReason(zh),
                 RULE_ENGINE_MODEL,
                 "rule-fallback-v1",
                 null,
@@ -339,6 +343,12 @@ public class AiReviewOrchestrator {
                 attempts,
                 List.of()
         );
+    }
+
+    private String reviewCarefullyReason(boolean zh) {
+        return zh
+                ? "系統已保留規則判斷，建議主管依注意事項審慎評估後再處理。"
+                : "The system preserved the rule-based assessment; the approver should review the listed risk flags before taking action.";
     }
 
     private boolean isTraditionalChinese(String locale) {

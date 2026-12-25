@@ -19,8 +19,8 @@ Python (FastMCP, LangGraph) · Gemini · Ollama · Jina Rerank
   company-policy clauses are retrieved with RAG; an LLM drafts a summary, risk level and
   recommendation with policy citations.
 - **Deterministic safety guardrail** — the final risk is `max(LLM, rule floor)`, so the model
-  can raise risk but never lower it; HIGH risk is never auto-approved; the final decision stays
-  with a human approver.
+  can raise risk but never lower it; a flagged request is never recommended for approval, whatever
+  the applicant wrote as the reason; the final decision stays with a human approver.
 - **Tools exposed to AI agents (MCP)** — the governed backend tools are published as an MCP
   server and connected to Claude Code via a Skill and a least-privilege Subagent. Every agent
   call runs under a dedicated `AI_AGENT` service account and is audited.
@@ -60,7 +60,7 @@ When a request is created, an asynchronous pipeline runs:
 3. **Policy RAG** (only when flags fire) — embed the query (`gemini-embedding-001`, 768-dim) →
    pgvector cosine search → optional Jina rerank → top-k policy clauses.
 4. **LLM** drafts summary / risk / recommendation / citations, grounded in the retrieved clauses.
-5. **Enforce floor** — `final = max(LLM, floor)`; downgrade `HIGH + APPROVE` to `REVIEW_CAREFULLY`.
+5. **Enforce floor** — `final = max(LLM, floor)`; above `LOW`, `APPROVE` becomes `REVIEW_CAREFULLY`.
 6. **Persist** the result with full provenance.
 
 If the LLM is unavailable the review degrades to a rule-only result, so the approval flow never

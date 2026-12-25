@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import com.eva.workflow.approval.TestcontainersConfiguration;
 import com.eva.workflow.approval.common.enums.PromptTemplateStatus;
+import com.eva.workflow.approval.infrastructure.ai.AiReviewPromptBuilder;
 import com.eva.workflow.approval.infrastructure.persistence.jpa.entity.PromptTemplateEntity;
 import com.eva.workflow.approval.infrastructure.persistence.jpa.repository.PromptTemplateRepository;
 
@@ -44,20 +45,37 @@ class AdminPromptIntegrationTest {
                 .andExpect(jsonPath("$[*].name").value(hasItem("leave-review")))
                 .andExpect(jsonPath("$[*].locale").value(hasItem("en")))
                 .andExpect(jsonPath("$[*].locale").value(hasItem("zh")))
-                .andExpect(jsonPath("$[*].version").value(hasItem("v2")))
+                .andExpect(jsonPath("$[*].version").value(hasItem("v3")))
                 .andExpect(jsonPath("$[*].templateText").value(hasItem(
                         org.hamcrest.Matchers.containsString("HR leave request review assistant"))));
     }
 
     @Test
-    void policyAwarePromptMigrationPreservesV1HistoryAndActivatesV2() {
+    void promptMigrationsPreserveHistoryAndActivateTheLatestVersion() {
         var templates = promptTemplateRepository.findAllByOrderByNameAscLocaleAscIdDesc(
                 PageRequest.of(0, 20));
 
         assertHasTemplate(templates, "en", "v1", PromptTemplateStatus.ARCHIVED);
         assertHasTemplate(templates, "zh", "v1", PromptTemplateStatus.ARCHIVED);
-        assertHasTemplate(templates, "en", "v2", PromptTemplateStatus.ACTIVE);
-        assertHasTemplate(templates, "zh", "v2", PromptTemplateStatus.ACTIVE);
+        assertHasTemplate(templates, "en", "v2", PromptTemplateStatus.ARCHIVED);
+        assertHasTemplate(templates, "zh", "v2", PromptTemplateStatus.ARCHIVED);
+        assertHasTemplate(templates, "en", "v3", PromptTemplateStatus.ACTIVE);
+        assertHasTemplate(templates, "zh", "v3", PromptTemplateStatus.ACTIVE);
+    }
+
+    @Test
+    void activePromptsMatchTheInCodeFallback() {
+        assertThat(activeTemplateText("en")).isEqualTo(AiReviewPromptBuilder.DEFAULT_TEMPLATE_EN);
+        assertThat(activeTemplateText("zh")).isEqualTo(AiReviewPromptBuilder.DEFAULT_TEMPLATE_ZH);
+    }
+
+    /** Git may check the migrations out with Windows line endings, which then end up in the table. */
+    private String activeTemplateText(String locale) {
+        return promptTemplateRepository
+                .findFirstByNameAndLocaleAndProviderIsNullAndStatus("leave-review", locale, PromptTemplateStatus.ACTIVE)
+                .orElseThrow()
+                .getTemplateText()
+                .replace("\r\n", "\n");
     }
 
     @Test

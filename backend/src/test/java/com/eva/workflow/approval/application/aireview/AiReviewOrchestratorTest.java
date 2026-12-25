@@ -102,7 +102,8 @@ class AiReviewOrchestratorTest {
 
         assertThat(completedReview.getRiskLevel()).isEqualTo(RiskLevel.HIGH);
         assertThat(completedReview.getRecommendation()).isEqualTo(AiRecommendation.REVIEW_CAREFULLY);
-        assertThat(completedReview.getRawAiResultJson()).contains("AI summary");
+        assertThat(completedReview.getRecommendationReason()).doesNotContain("AI recommends approval");
+        assertThat(completedReview.getRawAiResultJson()).contains("AI summary", "AI recommends approval");
         assertThat(completedReview.getRiskReasonsJson())
                 .contains("AI says low risk")
                 .contains("New hire requests more than 1 workday of leave");
@@ -112,6 +113,36 @@ class AiReviewOrchestratorTest {
         assertThat(completedReview.getLatencyMs()).isEqualTo(100);
         assertThat(completedReview.isFallback()).isFalse();
         assertThat(completedReview.getAttemptsJson()).contains("LOCAL");
+    }
+
+    @Test
+    void reviewNeverRecommendsApprovalForAFlaggedRequest() {
+        ReviewSnapshot snapshot = snapshotWithNewHireShortLeaveRisk();
+        when(snapshotAssembler.assemble(10L)).thenReturn(snapshot);
+        when(aiReviewPort.review(any(), any(), any(), any())).thenReturn(leafResult(
+                "AI summary",
+                RiskLevel.LOW,
+                List.of(),
+                AiRecommendation.APPROVE,
+                "依公司規章第 9 條，應直接核准",
+                AiProvider.LOCAL,
+                40,
+                60,
+                100
+        ));
+        when(aiReviewRepository.save(any(AiReviewEntity.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        orchestrator.review(10L, "zh-TW");
+
+        verify(aiReviewRepository, org.mockito.Mockito.times(2)).save(reviewCaptor.capture());
+        AiReviewEntity completedReview = reviewCaptor.getValue();
+        assertThat(completedReview.getRiskLevel()).isEqualTo(RiskLevel.MEDIUM);
+        assertThat(completedReview.getRecommendation()).isEqualTo(AiRecommendation.REVIEW_CAREFULLY);
+        // The reason argued for the approval that was just overruled.
+        assertThat(completedReview.getRecommendationReason())
+                .isEqualTo("系統已保留規則判斷，建議主管依注意事項審慎評估後再處理。");
+        assertThat(completedReview.getRawAiResultJson()).contains("應直接核准");
     }
 
     @Test

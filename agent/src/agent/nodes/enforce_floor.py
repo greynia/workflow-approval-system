@@ -4,7 +4,8 @@ Direct port of the backend's `AiReviewOrchestrator.enforceHardRuleFloor`.
 This is NOT handed to the LLM. It enforces the invariants:
 
   I1  final_risk = max(agent_suggestion, rule_floor)   -> agent can only raise risk
-  I5  HIGH + APPROVE  -> REVIEW_CAREFULLY
+  I5  above LOW + APPROVE  -> REVIEW_CAREFULLY: the applicant's reason can talk the
+      model into an approval, so its word alone does not clear a flagged request
   I6  draft is None/invalid -> fall back to a pure rule-based result
 
 (Phase 5 / v2: this logic moves back to the backend behind POST /draft-review so
@@ -40,17 +41,30 @@ def enforce_floor(
     final_risk = max_risk(draft.suggested_risk, floor)  # I1
 
     recommendation = draft.suggested_recommendation
-    if final_risk == RiskLevel.HIGH and recommendation == Recommendation.APPROVE:
-        recommendation = Recommendation.REVIEW_CAREFULLY  # I5
+    recommendation_reason = draft.recommendation_reason
+    if final_risk != RiskLevel.LOW and recommendation == Recommendation.APPROVE:  # I5
+        recommendation = Recommendation.REVIEW_CAREFULLY
+        # The draft's reason argues for the approval that was just overruled.
+        recommendation_reason = _review_carefully_reason(locale)
 
     return FinalReview(
         summary=draft.summary,
         risk_level=final_risk,
         risk_reasons=_merge_reasons(flags, draft.risk_reasons),
         recommendation=recommendation,
-        recommendation_reason=draft.recommendation_reason,
+        recommendation_reason=recommendation_reason,
         policy_citations=policy_citations or draft.policy_citations,
         is_fallback=False,
+    )
+
+
+def _review_carefully_reason(locale: str) -> str:
+    """Same wording as the backend."""
+    if locale.lower().startswith("zh"):
+        return "系統已保留規則判斷，建議主管依注意事項審慎評估後再處理。"
+    return (
+        "The system preserved the rule-based assessment; the approver should review the "
+        "listed risk flags before taking action."
     )
 
 

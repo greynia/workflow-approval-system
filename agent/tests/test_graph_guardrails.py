@@ -5,7 +5,7 @@ invariants hold because of how the graph is wired, not because the model behaves
 
   I1  final risk is never below the rule floor
   I2  rule evaluation always runs, and runs before the agent
-  I5  HIGH risk is never auto-approved
+  I5  a flagged request is never recommended for approval
   I6  any agent failure degrades to the rule-only result
 """
 

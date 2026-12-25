@@ -15,8 +15,8 @@ Python (FastMCP, LangGraph) · Gemini · Ollama · Jina Rerank
   （員工／主管／管理者）與操作稽核日誌。
 - **AI 審核管線**——確定性規則引擎標記風險並設定底線；以 RAG 檢索相關公司規章；LLM 產出附政策
   引用的摘要、風險等級與建議。
-- **確定性安全護欄**——最終風險為 `max(LLM, 規則底線)`，模型只能往上加風險、無法調降；高風險不
-  自動核准；最終決策保留給人類主管。
+- **確定性安全護欄**——最終風險為 `max(LLM, 規則底線)`，模型只能往上加風險、無法調降；被標記
+  風險的假單，不論申請人在原因欄寫什麼都不會建議核准；最終決策保留給人類主管。
 - **以 MCP 將工具開放給 AI agent**——受治理的後端工具以 MCP server 發布，並透過 Skill 與最小權限
   Subagent 接進 Claude Code。agent 的每次呼叫都以專用 `AI_AGENT` 服務帳號執行並留稽核。
 - **LangGraph agent**——以 Python 自建的 agent，使用同一組 MCP 工具審核假單。規則評估與風險底線是
@@ -53,7 +53,7 @@ LangGraph agent   — evaluate_rules → agent → enforce_floor → submit
 3. **Policy RAG**（命中 flag 才跑）——查詢向量化（`gemini-embedding-001`，768 維）→ pgvector
    餘弦搜尋 → 可選 Jina rerank → 取前 k 條規章。
 4. **LLM** 依檢索到的規章產出摘要／風險／建議／引用。
-5. **夾制底線**——`final = max(LLM, floor)`；將 `HIGH + APPROVE` 降為 `REVIEW_CAREFULLY`。
+5. **夾制底線**——`final = max(LLM, floor)`；風險高於 `LOW` 時，`APPROVE` 改為 `REVIEW_CAREFULLY`。
 6. **落地保存**並附完整 provenance。
 
 LLM 不可用時，審核降級為純規則結果，簽核流程不會卡在 AI 可用性上。
