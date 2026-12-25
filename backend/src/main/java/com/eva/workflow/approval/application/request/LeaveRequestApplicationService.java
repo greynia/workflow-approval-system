@@ -78,6 +78,9 @@ public class LeaveRequestApplicationService {
         validateCreateRequest(request);
 
         EmployeeEntity applicant = findActiveEmployee(authenticatedEmployee.employeeId(), "Applicant not found");
+        if (applicant.isServiceAccount()) {
+            throw new ForbiddenApplicationException("Service accounts cannot request leave");
+        }
         Map<Integer, Integer> minutesByYear = leaveQuotaEngine.calculateMinutesByYear(
                 applicant.getId(), request.startTime(), request.endTime());
         int durationMinutes = minutesByYear.values().stream().mapToInt(Integer::intValue).sum();
@@ -332,6 +335,9 @@ public class LeaveRequestApplicationService {
             throw new BadRequestApplicationException("deputyId cannot be the same as applicant");
         }
         EmployeeEntity deputy = findActiveEmployee(deputyId, "Deputy not found");
+        if (deputy.isServiceAccount()) {
+            throw new ResourceNotFoundApplicationException("Deputy not found");
+        }
         if (leaveRequestRepository.existsOverlappingLeave(deputyId, startTime, endTime, RequestStatus.OCCUPYING)) {
             throw new BadRequestApplicationException("DEPUTY_ON_LEAVE");
         }

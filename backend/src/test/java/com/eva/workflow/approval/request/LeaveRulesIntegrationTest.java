@@ -42,6 +42,7 @@ import com.eva.workflow.approval.common.enums.StepStatus;
 import com.eva.workflow.approval.domain.approval.model.ApprovalRule;
 import com.eva.workflow.approval.infrastructure.persistence.jpa.entity.ApprovalStepEntity;
 import com.eva.workflow.approval.infrastructure.persistence.jpa.repository.ApprovalStepRepository;
+import com.eva.workflow.approval.infrastructure.persistence.jpa.repository.EmployeeRepository;
 import com.jayway.jsonpath.JsonPath;
 
 import jakarta.servlet.http.Cookie;
@@ -62,6 +63,9 @@ class LeaveRulesIntegrationTest {
 
     @Autowired
     private ApprovalStepRepository approvalStepRepository;
+
+    @Autowired
+    private EmployeeRepository employeeRepository;
 
     @Test
     void everyBookableDurationMatchesAWorkflowRule() {
@@ -285,6 +289,28 @@ class LeaveRulesIntegrationTest {
         mockMvc.perform(patch("/api/requests/{id}/cancel", covered).cookie(employee)).andExpect(status().isNoContent());
         create(deputy, "PERSONAL", day.plusDays(1).atTime(9, 0), day.plusDays(1).atTime(18, 0), "no longer covering", 8)
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    void serviceAccountsCannotCoverForSomeone() throws Exception {
+        Cookie employee = login("huang.yating@example.com", "password123");
+        int serviceAccountId = employeeRepository.findByEmail("ai-agent@system.local").orElseThrow().getId().intValue();
+        LocalDate day = futureMonday(36);
+        int usedBefore = usedSickMinutes(employee, day.getYear());
+
+        create(employee, "SICK", day.atTime(9, 0), day.atTime(18, 0), "covered by nobody", serviceAccountId)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Deputy not found"));
+
+        assertThat(usedSickMinutes(employee, day.getYear())).isEqualTo(usedBefore);
+    }
+
+    @Test
+    void serviceAccountsCannotRequestLeave() throws Exception {
+        LocalDate day = futureMonday(37);
+
+        create(login("ai-agent@system.local", "password123"), "SICK", day.atTime(9, 0), day.atTime(18, 0), "a day off", 7)
+                .andExpect(status().isForbidden());
     }
 
     @Test

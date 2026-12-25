@@ -113,6 +113,23 @@ class EmployeeIntegrationTest {
     }
 
     @Test
+    void serviceAccountsAreNotOfferedAsColleagues() throws Exception {
+        Cookie tokenCookie = loginAndGetCookie("huang.yating@example.com", "password123");
+
+        mockMvc.perform(get("/api/employees")
+                        .cookie(tokenCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].employeeNo", not(hasItem("EMP-AI-AGENT"))));
+
+        mockMvc.perform(get("/api/employees/available-deputies")
+                        .cookie(tokenCookie)
+                        .param("startTime", "2026-10-14T09:00:00")
+                        .param("endTime", "2026-10-15T18:00:00"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].employeeNo", not(hasItem("EMP-AI-AGENT"))));
+    }
+
+    @Test
     void availableDeputiesRejectsInvalidDateRange() throws Exception {
         Cookie tokenCookie = loginAndGetCookie("huang.yating@example.com", "password123");
 

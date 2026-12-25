@@ -26,7 +26,7 @@ public class EmployeeQueryService {
             String query
     ) {
         String normalizedQuery = trimToNull(query);
-        return employeeRepository.findByActiveTrueAndIdNotOrderByNameAsc(authenticatedEmployee.employeeId()).stream()
+        return employeeRepository.findActiveColleagues(authenticatedEmployee.employeeId()).stream()
                 .filter(employee -> matchesQuery(employee.getName(), employee.getEmployeeNo(), normalizedQuery))
                 .map(employee -> new EmployeeSummaryResponse(
                         employee.getId(),

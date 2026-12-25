@@ -82,6 +82,11 @@ public class EmployeeEntity {
         return LOCKED_PASSWORD_HASH.equals(passwordHash);
     }
 
+    /** An account a program signs in with. It takes no leave and covers for nobody. */
+    public boolean isServiceAccount() {
+        return role == UserRole.AI_AGENT;
+    }
+
     public void applySeedPassword(String newPasswordHash) {
         this.passwordHash = newPasswordHash;
         this.seedPasswordHash = newPasswordHash;

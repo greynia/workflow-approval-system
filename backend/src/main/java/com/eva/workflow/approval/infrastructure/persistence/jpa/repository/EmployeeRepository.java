@@ -42,13 +42,22 @@ public interface EmployeeRepository extends JpaRepository<EmployeeEntity, Long> 
     @Query("select e from EmployeeEntity e where e.id in :ids order by e.id")
     List<EmployeeEntity> findAllByIdForUpdate(@Param("ids") List<Long> ids);
 
-    List<EmployeeEntity> findByActiveTrueAndIdNotOrderByNameAsc(Long employeeId);
+    /** Every active colleague of the employee, service accounts excluded. */
+    @Query("""
+            select e from EmployeeEntity e
+            where e.active = true
+              and e.role <> com.eva.workflow.approval.common.enums.UserRole.AI_AGENT
+              and e.id <> :employeeId
+            order by e.name asc
+            """)
+    List<EmployeeEntity> findActiveColleagues(@Param("employeeId") Long employeeId);
 
     Optional<EmployeeEntity> findFirstByDepartmentIdAndRoleAndActiveTrue(Long departmentId, UserRole role);
 
     @Query("""
             select e from EmployeeEntity e
             where e.active = true
+              and e.role <> com.eva.workflow.approval.common.enums.UserRole.AI_AGENT
               and e.id <> :applicantId
               and not exists (
                   select 1 from LeaveRequestEntity r
