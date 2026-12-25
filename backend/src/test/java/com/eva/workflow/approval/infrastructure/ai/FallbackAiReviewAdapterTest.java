@@ -2,6 +2,7 @@ package com.eva.workflow.approval.infrastructure.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -23,6 +24,7 @@ import com.eva.workflow.approval.domain.aireview.model.AiReviewAttempt;
 import com.eva.workflow.approval.domain.aireview.model.AiReviewResult;
 import com.eva.workflow.approval.domain.aireview.model.ReviewSnapshot;
 import com.eva.workflow.approval.domain.aireview.service.AiReviewPort;
+import com.eva.workflow.approval.domain.aireview.service.AiReviewUnavailableException;
 
 @ExtendWith(MockitoExtension.class)
 class FallbackAiReviewAdapterTest {
@@ -88,14 +90,24 @@ class FallbackAiReviewAdapterTest {
     }
 
     @Test
-    void all_adapters_fail_rethrows_last_exception() {
-        RuntimeException lastException = new RuntimeException("all providers down");
+    void all_adapters_fail_reports_every_failed_attempt() {
+        RuntimeException lastException = new RuntimeException("fallback down");
         when(primary.review(any(), any(), any(), any())).thenThrow(new RuntimeException("primary down"));
+        when(primary.provider()).thenReturn(AiProvider.GEMINI);
+        when(primary.modelName()).thenReturn("gemini-test");
         when(fallback.review(any(), any(), any(), any())).thenThrow(lastException);
+        when(fallback.provider()).thenReturn(AiProvider.LOCAL);
+        when(fallback.modelName()).thenReturn("ollama-test");
         FallbackAiReviewAdapter adapter = new FallbackAiReviewAdapter(List.of(primary, fallback));
 
         assertThatThrownBy(() -> adapter.review(snapshot(), List.of(), "en", ""))
-                .isEqualTo(lastException);
+                .hasCause(lastException)
+                .isInstanceOfSatisfying(AiReviewUnavailableException.class, e -> assertThat(e.attempts())
+                        .extracting(AiReviewAttempt::provider, AiReviewAttempt::modelName,
+                                AiReviewAttempt::success, AiReviewAttempt::errorMessage)
+                        .containsExactly(
+                                tuple(AiProvider.GEMINI, "gemini-test", false, "primary down"),
+                                tuple(AiProvider.LOCAL, "ollama-test", false, "fallback down")));
     }
 
     @Test

@@ -35,6 +35,7 @@ import com.eva.workflow.approval.domain.aireview.model.HardRuleFlag;
 import com.eva.workflow.approval.domain.aireview.model.ReviewSnapshot;
 import com.eva.workflow.approval.domain.aireview.service.AiHardRuleEngine;
 import com.eva.workflow.approval.domain.aireview.service.AiReviewPort;
+import com.eva.workflow.approval.domain.aireview.service.AiReviewUnavailableException;
 import com.eva.workflow.approval.infrastructure.persistence.jpa.entity.AiReviewEntity;
 import com.eva.workflow.approval.infrastructure.persistence.jpa.repository.AiReviewRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -170,10 +171,14 @@ class AiReviewOrchestratorTest {
     }
 
     @Test
-    void reviewCompletesWithRuleEngineFallbackWhenAiProviderFails() {
+    void reviewCompletesWithRuleEngineFallbackWhenAiProviderFails() throws Exception {
         ReviewSnapshot snapshot = snapshotWithNewHireShortLeaveRisk();
         when(snapshotAssembler.assemble(10L)).thenReturn(snapshot);
-        when(aiReviewPort.review(any(), any(), any(), any())).thenThrow(new RuntimeException("timeout"));
+        List<AiReviewAttempt> failedAttempts = List.of(
+                new AiReviewAttempt(AiProvider.GEMINI, "gemini-test", 30_000, false, "timeout"),
+                new AiReviewAttempt(AiProvider.LOCAL, "ollama-test", 20, false, "connection refused"));
+        when(aiReviewPort.review(any(), any(), any(), any()))
+                .thenThrow(new AiReviewUnavailableException(failedAttempts, null));
         when(aiReviewRepository.save(any(AiReviewEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -188,8 +193,12 @@ class AiReviewOrchestratorTest {
         assertThat(completedReview.getProvider()).isEqualTo(AiProvider.RULE_ENGINE);
         assertThat(completedReview.getPromptVersion()).isEqualTo("rule-fallback-v1");
         assertThat(completedReview.getRawAiResultJson()).isNull();
-        assertThat(completedReview.isFallback()).isFalse();
-        assertThat(completedReview.getAttemptsJson()).contains("RULE_ENGINE");
+        assertThat(completedReview.isFallback()).isTrue();
+        assertThat(completedReview.getLatencyMs()).isEqualTo(30_020);
+        assertThat(objectMapper.readValue(completedReview.getAttemptsJson(), AiReviewAttempt[].class)).containsExactly(
+                failedAttempts.get(0),
+                failedAttempts.get(1),
+                new AiReviewAttempt(AiProvider.RULE_ENGINE, "workflow-rule-engine", 0, true, null));
         assertThat(completedReview.getRiskReasonsJson())
                 .isEqualTo("[\"新進員工在到職 90 天內申請請假\"]");
         assertThat(completedReview.getSummary()).contains("AI 文字分析暫時不可用");

@@ -75,6 +75,7 @@ public class AiAdapterConfiguration {
             default -> throw new IllegalStateException("Unknown AI provider: " + primaryProvider);
         }
 
-        return chain.size() == 1 ? chain.get(0) : new FallbackAiReviewAdapter(chain);
+        // Also for a single provider: this is what records its failures.
+        return new FallbackAiReviewAdapter(chain);
     }
 }

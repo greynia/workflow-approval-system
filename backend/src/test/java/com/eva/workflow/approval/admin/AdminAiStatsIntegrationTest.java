@@ -134,6 +134,23 @@ class AdminAiStatsIntegrationTest {
     }
 
     @Test
+    void recentFailuresShowWhyEachProviderFailed() throws Exception {
+        AiReviewEntity review = seedCompleted(AiProvider.RULE_ENGINE, true, 0, 0, 30_020, """
+                [{"provider":"GEMINI","modelName":"gemini-2.0","latencyMs":30000,"success":false,"errorMessage":"timeout"},
+                 {"provider":"LOCAL","modelName":"llama3","latencyMs":20,"success":false,"errorMessage":"connection refused"},
+                 {"provider":"RULE_ENGINE","modelName":"workflow-rule-engine","latencyMs":0,"success":true,"errorMessage":null}]
+                """);
+
+        mockMvc.perform(get("/api/admin/ai/recent-failures")
+                        .param("limit", "1")
+                        .cookie(loginAndGetCookie("admin@example.com", "password123")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.degradedReviews[0].reviewId").value(review.getId().intValue()))
+                .andExpect(jsonPath("$.degradedReviews[0].provider").value("RULE_ENGINE"))
+                .andExpect(jsonPath("$.degradedReviews[0].errorMessage").value("timeout; connection refused"));
+    }
+
+    @Test
     void recentFailuresToleratesMalformedAttemptsJson() throws Exception {
         AiReviewEntity malformed = seedCompleted(AiProvider.GEMINI, true, 120, 60, 500, "{}");
 

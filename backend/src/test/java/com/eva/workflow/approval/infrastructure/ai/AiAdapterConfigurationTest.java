@@ -14,6 +14,8 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -26,6 +28,7 @@ import com.eva.workflow.approval.domain.aireview.model.AiReviewAttempt;
 import com.eva.workflow.approval.domain.aireview.model.AiReviewResult;
 import com.eva.workflow.approval.domain.aireview.model.ReviewSnapshot;
 import com.eva.workflow.approval.domain.aireview.service.AiReviewPort;
+import com.eva.workflow.approval.domain.aireview.service.AiReviewUnavailableException;
 import com.eva.workflow.approval.infrastructure.ai.gemini.GeminiAiReviewAdapter;
 import com.eva.workflow.approval.infrastructure.ai.ollama.OllamaAiReviewAdapter;
 
@@ -40,16 +43,28 @@ class AiAdapterConfigurationTest {
 
     private final AiAdapterConfiguration configuration = new AiAdapterConfiguration();
 
-    @Test
-    void local_without_gemini_key_uses_ollama_only() {
-        AiReviewPort port = configuration.aiReviewPort(
-                "LOCAL",
-                true,
-                Optional.empty(),
-                ollamaAdapter
-        );
+    @ParameterizedTest
+    @ValueSource(strings = {"LOCAL", "GEMINI"})
+    void without_gemini_key_uses_ollama_only(String primaryProvider) {
+        when(ollamaAdapter.review(any(), any(), any(), any())).thenReturn(localResult());
 
-        assertThat(port).isSameAs(ollamaAdapter);
+        AiReviewPort port = configuration.aiReviewPort(primaryProvider, true, Optional.empty(), ollamaAdapter);
+
+        AiReviewResult result = port.review(snapshot(), List.of(), "en", "");
+        assertThat(result.provider()).isEqualTo(AiProvider.LOCAL);
+        assertThat(result.isFallback()).isFalse();
+    }
+
+    @Test
+    void the_only_provider_failing_is_reported_as_a_failed_attempt() {
+        when(ollamaAdapter.review(any(), any(), any(), any())).thenThrow(new RuntimeException("ollama down"));
+
+        AiReviewPort port = configuration.aiReviewPort("GEMINI", true, Optional.empty(), ollamaAdapter);
+
+        assertThatThrownBy(() -> port.review(snapshot(), List.of(), "en", ""))
+                .isInstanceOfSatisfying(AiReviewUnavailableException.class, e -> assertThat(e.attempts())
+                        .extracting(AiReviewAttempt::errorMessage)
+                        .containsExactly("ollama down"));
     }
 
     @Test
@@ -84,18 +99,6 @@ class AiAdapterConfigurationTest {
         AiReviewResult result = port.review(snapshot(), List.of(), "en", "");
 
         assertThat(result.provider()).isEqualTo(AiProvider.LOCAL);
-    }
-
-    @Test
-    void gemini_without_api_key_still_starts_and_uses_ollama_only() {
-        AiReviewPort port = configuration.aiReviewPort(
-                "GEMINI",
-                true,
-                Optional.empty(),
-                ollamaAdapter
-        );
-
-        assertThat(port).isSameAs(ollamaAdapter);
     }
 
     @Test

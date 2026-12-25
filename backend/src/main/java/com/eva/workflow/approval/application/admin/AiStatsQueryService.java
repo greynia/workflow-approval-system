@@ -7,6 +7,7 @@ import java.time.format.DateTimeParseException;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -129,7 +130,7 @@ public class AiStatsQueryService {
     }
 
     /**
-     * Pulls the error text of the last failed attempt out of {@code attempts_json}.
+     * Pulls the error texts of the failed attempts out of {@code attempts_json}, in the order they were tried.
      * Hard failures persist a null column, so a null return is expected and normal.
      */
     private String extractErrorMessage(Long reviewId, String attemptsJson) {
@@ -139,13 +140,11 @@ public class AiStatsQueryService {
         try {
             List<AiReviewAttempt> attempts =
                     objectMapper.readValue(attemptsJson, new TypeReference<List<AiReviewAttempt>>() {});
-            String message = null;
-            for (AiReviewAttempt attempt : attempts) {
-                if (!attempt.success() && attempt.errorMessage() != null) {
-                    message = attempt.errorMessage();
-                }
-            }
-            return message;
+            String messages = attempts.stream()
+                    .filter(attempt -> !attempt.success() && attempt.errorMessage() != null)
+                    .map(AiReviewAttempt::errorMessage)
+                    .collect(Collectors.joining("; "));
+            return messages.isEmpty() ? null : messages;
         } catch (JsonProcessingException e) {
             log.warn("Unable to parse AI review attempts_json for reviewId={}: {}", reviewId, e.getOriginalMessage());
             return null;

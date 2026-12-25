@@ -1,5 +1,6 @@
 package com.eva.workflow.approval.application.aireview;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.LinkedHashSet;
 import java.util.Locale;
@@ -25,6 +26,7 @@ import com.eva.workflow.approval.domain.aireview.model.PolicyReference;
 import com.eva.workflow.approval.domain.aireview.model.ReviewSnapshot;
 import com.eva.workflow.approval.domain.aireview.service.AiHardRuleEngine;
 import com.eva.workflow.approval.domain.aireview.service.AiReviewPort;
+import com.eva.workflow.approval.domain.aireview.service.AiReviewUnavailableException;
 import com.eva.workflow.approval.infrastructure.persistence.jpa.entity.AiReviewEntity;
 import com.eva.workflow.approval.infrastructure.persistence.jpa.repository.AiReviewRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -137,7 +139,9 @@ public class AiReviewOrchestrator {
             return new ProviderReview(result, toJson(result));
         } catch (Exception e) {
             log.warn("AI provider failed for requestId={}, using deterministic fallback: {}", requestId, e.getMessage());
-            return new ProviderReview(buildHardRuleFallbackResult(snapshot, flags, locale), null);
+            List<AiReviewAttempt> failedAttempts =
+                    e instanceof AiReviewUnavailableException unavailable ? unavailable.attempts() : List.of();
+            return new ProviderReview(buildHardRuleFallbackResult(snapshot, flags, locale, failedAttempts), null);
         }
     }
 
@@ -273,7 +277,8 @@ public class AiReviewOrchestrator {
     private AiReviewResult buildHardRuleFallbackResult(
             ReviewSnapshot snapshot,
             List<HardRuleFlag> flags,
-            String locale
+            String locale,
+            List<AiReviewAttempt> failedAttempts
     ) {
         boolean zh = isTraditionalChinese(locale);
         RiskLevel riskLevel = hardRuleEngine.highestRiskLevel(flags);
@@ -284,7 +289,9 @@ public class AiReviewOrchestrator {
                 .map(HardRuleFlag::humanReadable)
                 .toList();
 
-        List<AiReviewAttempt> attempts = List.of(ruleEngineAttempt());
+        List<AiReviewAttempt> attempts = new ArrayList<>(failedAttempts);
+        attempts.add(ruleEngineAttempt());
+        int latencyMs = failedAttempts.stream().mapToInt(AiReviewAttempt::latencyMs).sum();
 
         if (zh) {
             return new AiReviewResult(
@@ -300,8 +307,8 @@ public class AiReviewOrchestrator {
                     0,
                     0,
                     0,
-                    0,
-                    false,
+                    latencyMs,
+                    true,
                     attempts,
                     List.of()
             );
@@ -320,8 +327,8 @@ public class AiReviewOrchestrator {
                 0,
                 0,
                 0,
-                0,
-                false,
+                latencyMs,
+                true,
                 attempts,
                 List.of()
         );
@@ -416,7 +423,7 @@ public class AiReviewOrchestrator {
         }
 
         Set<String> seen = new LinkedHashSet<>();
-        List<String> reasons = new java.util.ArrayList<>();
+        List<String> reasons = new ArrayList<>();
 
         flags.stream()
                 .map(HardRuleFlag::humanReadable)

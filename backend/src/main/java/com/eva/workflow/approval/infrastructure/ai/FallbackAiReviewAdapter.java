@@ -11,6 +11,7 @@ import com.eva.workflow.approval.domain.aireview.model.AiReviewResult;
 import com.eva.workflow.approval.domain.aireview.model.HardRuleFlag;
 import com.eva.workflow.approval.domain.aireview.model.ReviewSnapshot;
 import com.eva.workflow.approval.domain.aireview.service.AiReviewPort;
+import com.eva.workflow.approval.domain.aireview.service.AiReviewUnavailableException;
 
 public class FallbackAiReviewAdapter implements AiReviewPort {
 
@@ -28,7 +29,7 @@ public class FallbackAiReviewAdapter implements AiReviewPort {
             ReviewSnapshot snapshot, List<HardRuleFlag> flags, String locale, String policyContext) {
         int cumulativeMs = 0;
         List<AiReviewAttempt> attempts = new ArrayList<>();
-        RuntimeException lastException = null;
+        Exception lastException = null;
 
         for (AiReviewPort adapter : chain) {
             long start = System.currentTimeMillis();
@@ -50,10 +51,10 @@ public class FallbackAiReviewAdapter implements AiReviewPort {
                         truncate(e.getMessage(), ERROR_MESSAGE_MAX)));
                 log.warn("AI adapter {} failed, trying next in chain: {}",
                         adapter.getClass().getSimpleName(), e.getMessage());
-                lastException = (e instanceof RuntimeException re) ? re : new RuntimeException(e);
+                lastException = e;
             }
         }
-        throw lastException;
+        throw new AiReviewUnavailableException(attempts, lastException);
     }
 
     private static AiReviewResult withProvenance(

@@ -14,8 +14,9 @@ import com.eva.workflow.approval.common.enums.AiProvider;
  *       typically null, so {@code errorMessage} is usually null.</li>
  *   <li>{@code degradedReviews} — reviews that completed but only after the
  *       provider chain fell back ({@code is_fallback = true}). This is where a
- *       real LLM provider failure surfaces, with the failed provider's
- *       {@code errorMessage} extracted from {@code attempts_json}.</li>
+ *       real LLM provider failure surfaces, with the failed providers' error
+ *       texts extracted from {@code attempts_json}. The {@code provider} is
+ *       RULE_ENGINE when every LLM provider failed.</li>
  * </ul>
  */
 public record RecentFailuresResponse(
