@@ -53,6 +53,10 @@ public class EmployeeEntity {
     @Column(name = "seed_password_hash")
     private String seedPasswordHash;
 
+    /** Access tokens issued with another version are no longer accepted. */
+    @Column(name = "session_version", nullable = false)
+    private int sessionVersion;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private UserRole role;
@@ -90,6 +94,10 @@ public class EmployeeEntity {
     public void applySeedPassword(String newPasswordHash) {
         this.passwordHash = newPasswordHash;
         this.seedPasswordHash = newPasswordHash;
+    }
+
+    public void invalidateAccessTokens() {
+        sessionVersion++;
     }
 
     public void setPreferredLocale(String preferredLocale) {

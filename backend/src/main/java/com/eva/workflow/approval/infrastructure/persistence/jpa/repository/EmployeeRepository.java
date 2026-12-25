@@ -29,6 +29,8 @@ public interface EmployeeRepository extends JpaRepository<EmployeeEntity, Long> 
 
     List<EmployeeEntity> findByManagerId(Long managerId);
 
+    boolean existsByIdAndActiveTrueAndSessionVersion(Long id, int sessionVersion);
+
     /** Accounts that are still locked or still have the password the seed setting gave them. */
     @Query("""
             select e from EmployeeEntity e

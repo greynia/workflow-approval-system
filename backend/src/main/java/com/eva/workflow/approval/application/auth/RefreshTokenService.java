@@ -58,6 +58,9 @@ public class RefreshTokenService {
             current.revoke(now);
             throw new InvalidCredentialsApplicationException("Refresh token expired");
         }
+        if (!current.getEmployee().getActive()) {
+            throw new InvalidCredentialsApplicationException("Invalid refresh token");
+        }
 
         IssuedRefreshToken next = issue(current.getEmployee(), current.getFamilyId());
         RefreshTokenEntity replacement = refreshTokenRepository.findByTokenHash(hash(next.token()))
@@ -75,9 +78,10 @@ public class RefreshTokenService {
                 .ifPresent(token -> token.revoke(now()));
     }
 
-    /** Ends every session of the employee. */
+    /** Ends every session of the employee, including access tokens that have not expired yet. */
     @Transactional
     public void revokeAll(EmployeeEntity employee) {
+        employee.invalidateAccessTokens();
         LocalDateTime now = now();
         refreshTokenRepository.findByEmployeeIdAndRevokedAtIsNull(employee.getId())
                 .forEach(token -> token.revoke(now));

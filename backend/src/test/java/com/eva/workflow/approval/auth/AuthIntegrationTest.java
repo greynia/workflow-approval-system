@@ -28,6 +28,7 @@ import com.eva.workflow.approval.application.auth.SeedAccountPasswordInitializer
 import com.eva.workflow.approval.application.auth.SeedAccountProperties;
 import com.eva.workflow.approval.infrastructure.persistence.jpa.repository.EmployeeRepository;
 
+import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
 
 @Import(TestcontainersConfiguration.class)
@@ -50,12 +51,15 @@ class AuthIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private EntityManager entityManager;
+
     @Test
     @Transactional
     void changingTheSeedPasswordEndsOldSessionsButSparesAccountsWithTheirOwnPassword() throws Exception {
-        Cookie oldSession = mockMvc.perform(loginRequest("huang.yating@example.com", "password123"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getCookie("workflow-refresh-token");
+        MvcResult oldSession = login("huang.yating@example.com", "password123");
+        Cookie oldAccessToken = oldSession.getResponse().getCookie("workflow-token");
+        Cookie oldRefreshToken = oldSession.getResponse().getCookie("workflow-refresh-token");
         jdbcTemplate.update("UPDATE employees SET password_hash = ? WHERE email = 'li.jianguo@example.com'",
                 passwordEncoder.encode("my own password"));
 
@@ -65,8 +69,26 @@ class AuthIntegrationTest {
 
         mockMvc.perform(loginRequest("huang.yating@example.com", "password123")).andExpect(status().isUnauthorized());
         mockMvc.perform(loginRequest("huang.yating@example.com", "rotated password")).andExpect(status().isOk());
-        mockMvc.perform(post("/api/auth/refresh").cookie(oldSession)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/auth/me").cookie(oldAccessToken)).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/auth/refresh").cookie(oldRefreshToken)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/auth/me").cookie(loginAndGetCookie("huang.yating@example.com", "rotated password")))
+                .andExpect(status().isOk());
         mockMvc.perform(loginRequest("li.jianguo@example.com", "my own password")).andExpect(status().isOk());
+    }
+
+    @Test
+    @Transactional
+    void deactivatingAnEmployeeEndsTheirSessions() throws Exception {
+        MvcResult session = login("huang.yating@example.com", "password123");
+        entityManager.flush();
+        entityManager.clear();
+
+        jdbcTemplate.update("UPDATE employees SET active = FALSE WHERE email = 'huang.yating@example.com'");
+
+        mockMvc.perform(get("/api/auth/me").cookie(session.getResponse().getCookie("workflow-token")))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/auth/refresh").cookie(session.getResponse().getCookie("workflow-refresh-token")))
+                .andExpect(status().isUnauthorized());
     }
 
     private MockHttpServletRequestBuilder loginRequest(String email, String password) {

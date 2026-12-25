@@ -24,6 +24,11 @@ import io.jsonwebtoken.security.Keys;
 @Component
 public class JwtProvider {
 
+    private static final String SESSION_VERSION_CLAIM = "sessionVersion";
+
+    /** For tokens issued before they carried a version. No employee has it, so they are refused. */
+    private static final int NO_SESSION_VERSION = -1;
+
     /** Values that have been published in this repository, so anyone could sign a token with them. */
     private static final Set<String> PUBLISHED_SECRETS = Set.of(
             "change-this-secret-key-to-at-least-32-bytes",
@@ -49,13 +54,14 @@ public class JwtProvider {
                 .claim("name", employee.getName())
                 .claim("role", employee.getRole().name())
                 .claim("permissions", RolePermissions.of(employee.getRole()))
+                .claim(SESSION_VERSION_CLAIM, employee.getSessionVersion())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiry))
                 .signWith(secretKey)
                 .compact();
     }
 
-    public AuthenticatedEmployee parseToken(String token) {
+    public AccessToken parseToken(String token) {
         Claims claims = Jwts.parser()
                 .verifyWith(secretKey)
                 .build()
@@ -63,13 +69,15 @@ public class JwtProvider {
                 .getPayload();
 
         List<String> permissions = claims.get("permissions", List.class);
-        return new AuthenticatedEmployee(
+        AuthenticatedEmployee employee = new AuthenticatedEmployee(
                 Long.valueOf(claims.getSubject()),
                 claims.get("email", String.class),
                 claims.get("name", String.class),
                 com.eva.workflow.approval.common.enums.UserRole.valueOf(claims.get("role", String.class)),
                 permissions != null ? permissions : List.of()
         );
+        Integer sessionVersion = claims.get(SESSION_VERSION_CLAIM, Integer.class);
+        return new AccessToken(employee, sessionVersion != null ? sessionVersion : NO_SESSION_VERSION);
     }
 
     private SecretKey buildSecretKey(String secret) {

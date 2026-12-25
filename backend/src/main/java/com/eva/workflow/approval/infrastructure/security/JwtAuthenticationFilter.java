@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.eva.workflow.approval.application.auth.AuthenticatedEmployee;
+import com.eva.workflow.approval.infrastructure.persistence.jpa.repository.EmployeeRepository;
 
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -22,9 +23,11 @@ import jakarta.servlet.http.HttpServletResponse;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtProvider jwtProvider;
+    private final EmployeeRepository employeeRepository;
 
-    public JwtAuthenticationFilter(JwtProvider jwtProvider) {
+    public JwtAuthenticationFilter(JwtProvider jwtProvider, EmployeeRepository employeeRepository) {
         this.jwtProvider = jwtProvider;
+        this.employeeRepository = employeeRepository;
     }
 
     @Override
@@ -37,13 +40,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         if (token != null) {
             try {
-                AuthenticatedEmployee authenticatedEmployee = jwtProvider.parseToken(token);
-                UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                        authenticatedEmployee,
-                        null,
-                        List.of(new SimpleGrantedAuthority("ROLE_" + authenticatedEmployee.role().name()))
-                );
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                AccessToken accessToken = jwtProvider.parseToken(token);
+                AuthenticatedEmployee authenticatedEmployee = accessToken.employee();
+                if (employeeRepository.existsByIdAndActiveTrueAndSessionVersion(
+                        authenticatedEmployee.employeeId(), accessToken.sessionVersion())) {
+                    UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                            authenticatedEmployee,
+                            null,
+                            List.of(new SimpleGrantedAuthority("ROLE_" + authenticatedEmployee.role().name()))
+                    );
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                }
             } catch (JwtException | IllegalArgumentException ignored) {
                 SecurityContextHolder.clearContext();
             }
