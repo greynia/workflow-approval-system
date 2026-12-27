@@ -1,5 +1,6 @@
 package com.eva.workflow.approval.application.admin;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -7,6 +8,7 @@ import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -20,8 +22,13 @@ public class TaiwanCalendarApiClient {
 
     private final RestClient restClient;
 
-    public TaiwanCalendarApiClient(@Value("${app.taiwan-calendar.base-url}") String baseUrl) {
-        this.restClient = RestClient.create(baseUrl);
+    public TaiwanCalendarApiClient(
+            @Value("${app.taiwan-calendar.base-url}") String baseUrl,
+            @Value("${app.taiwan-calendar.timeout-seconds}") int timeoutSeconds) {
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(Duration.ofSeconds(timeoutSeconds));
+        requestFactory.setReadTimeout(Duration.ofSeconds(timeoutSeconds));
+        this.restClient = RestClient.builder().baseUrl(baseUrl).requestFactory(requestFactory).build();
     }
 
     public List<TaiwanCalendarDay> fetchHolidaysForYear(int year) {

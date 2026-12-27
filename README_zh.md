@@ -137,6 +137,10 @@ cd frontend && npm install && npm run dev
 
 假單會先給代理人確認，代理人同意後，主管才看得到。
 
+**假日**——後端會自動匯入今年和明年的台灣國定假日，資料來自
+[TaiwanCalendar](https://github.com/ruyut/TaiwanCalendar)。後端要能連到 `cdn.jsdelivr.net`，失敗時每 6 小時
+重試一次。管理者也可以用 `POST /api/admin/holidays/import?year=2027` 匯入任何年度；已送出的假單不會重新計算。
+
 ### 接上 AI agent
 
 後端執行時，複製設定檔，並把 `agent/.env` 的 `AGENT_PASSWORD` 設成與 `app.seed-accounts.password`
