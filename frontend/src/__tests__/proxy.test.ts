@@ -19,6 +19,18 @@ describe("proxy", () => {
     expect(send("/login", "workflow-token=x").headers.get("location")).toBe("http://app.example.com/");
   });
 
+  // The browser drops the access token after an hour; the page then renews it with the refresh token.
+  it("lets visitors in whose access token has expired but can be renewed", () => {
+    const response = send("/requests", "workflow-refresh-token=x");
+
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("sends visitors who can renew their session away from the login page", () => {
+    expect(send("/login", "workflow-refresh-token=x").headers.get("location")).toBe("http://app.example.com/");
+  });
+
   it("drops a session the backend no longer accepts, so the login page can open", () => {
     const response = send(appConfig.routes.sessionExpired, "workflow-token=stale; workflow-refresh-token=stale");
 

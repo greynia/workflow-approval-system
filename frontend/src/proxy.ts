@@ -27,7 +27,8 @@ function clearSession(request: NextRequest) {
 
 export default function middleware(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
-  const hasToken = request.cookies.has(TOKEN_COOKIE);
+  // 瀏覽器會在 1 小時後丟掉登入 cookie。還有 refresh token 就放行,由 base-service.ts 更新登入。
+  const hasSession = request.cookies.has(TOKEN_COOKIE) || request.cookies.has(REFRESH_TOKEN_COOKIE);
   const publicPath = isPublicPath(pathname);
 
   if (publicPath && searchParams.has("expired")) {
@@ -35,14 +36,14 @@ export default function middleware(request: NextRequest) {
   }
 
   // 已登入還訪問 /login:直接送回首頁,避免重複登入。
-  if (hasToken && publicPath) {
+  if (hasSession && publicPath) {
     return NextResponse.redirect(new URL(appConfig.routes.home, request.url));
   }
 
   // 未登入訪問受保護頁面:擋下來送回 /login。
   // 這裡是 coarse check — 只確認 cookie 存在,不驗證內容。
-  // Cookie 內容失效時,由 base-service.ts 的 axios 攔截器處理(收到 401 就導向 sessionExpired)。
-  if (!hasToken && !publicPath) {
+  // Cookie 內容失效時,由 base-service.ts 的 axios 攔截器處理(收到 401 先更新登入,更新失敗才導向 sessionExpired)。
+  if (!hasSession && !publicPath) {
     return NextResponse.redirect(new URL(appConfig.routes.login, request.url));
   }
 
