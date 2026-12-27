@@ -159,6 +159,11 @@
       "NewButton": "新增請假單",
       "Empty": "目前沒有請假申請",
       "Error": "載入失敗，請稍後再試",
+      "Pagination": {
+        "Previous": "上一頁",
+        "Next": "下一頁",
+        "PageInfo": "第 {current} 頁，共 {total} 頁（{count} 筆）"
+      },
       "Table": {
         "Type": "假別",
         "DateRange": "日期",

@@ -1,6 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { FileX, Plus } from "lucide-react";
 import { Link } from "@/i18n/navigation";
@@ -15,6 +16,8 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 
+const PAGE_SIZE = 10;
+
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleString();
 }
@@ -23,9 +26,13 @@ export default function RequestsPage() {
   const t = useTranslations("Requests.List");
   const formatDuration = useFormatDurationAsHours();
 
-  const { data, isLoading, isError } = useQuery<PageResponse<LeaveRequestSummary>>({
-    queryKey: ["requests"],
-    queryFn: () => LeaveService.getList(0, 10),
+  const [page, setPage] = useState(0);
+
+  const { data, isLoading, isError, isPlaceholderData } = useQuery<PageResponse<LeaveRequestSummary>>({
+    queryKey: ["requests", "list", page],
+    queryFn: () => LeaveService.getList(page, PAGE_SIZE),
+    // 換頁時先留著目前這頁,避免畫面閃一下。
+    placeholderData: keepPreviousData,
   });
 
   const leaveTypeLabel: Record<LeaveType, string> = {
@@ -135,6 +142,36 @@ export default function RequestsPage() {
           )}
         />
       )}
+
+      {data && data.totalPages > 1 ? (
+        <div className="flex items-center justify-between text-sm text-muted-foreground">
+          <span>
+            {t("Pagination.PageInfo", {
+              current: data.currentPage + 1,
+              total: data.totalPages,
+              count: data.totalCount,
+            })}
+          </span>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setPage(data.currentPage - 1)}
+              disabled={isPlaceholderData || data.currentPage === 0}
+            >
+              {t("Pagination.Previous")}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setPage(data.currentPage + 1)}
+              disabled={isPlaceholderData || data.currentPage + 1 >= data.totalPages}
+            >
+              {t("Pagination.Next")}
+            </Button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
