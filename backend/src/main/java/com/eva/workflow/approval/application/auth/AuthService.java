@@ -72,7 +72,7 @@ public class AuthService {
 
     @Transactional
     public void logout(String rawRefreshToken) {
-        refreshTokenService.revoke(rawRefreshToken);
+        refreshTokenService.revokeSession(rawRefreshToken);
     }
 
     @Cacheable(value = CacheNames.CURRENT_EMPLOYEE, key = "#authenticatedEmployee.employeeId()")

@@ -267,6 +267,35 @@ class AuthIntegrationTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void loggingOutAlsoEndsTheTokensIssuedAfterTheOneTheBrowserStillHas() throws Exception {
+        Cookie firstToken = login("huang.yating@example.com", "password123").getResponse().getCookie("workflow-refresh-token");
+        Cookie secondToken = refresh(firstToken);
+
+        mockMvc.perform(post("/api/auth/logout").cookie(firstToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/auth/refresh").cookie(secondToken))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void loggingOutKeepsTheSessionsOnOtherDevices() throws Exception {
+        Cookie laptop = login("huang.yating@example.com", "password123").getResponse().getCookie("workflow-refresh-token");
+        Cookie phone = login("huang.yating@example.com", "password123").getResponse().getCookie("workflow-refresh-token");
+
+        mockMvc.perform(post("/api/auth/logout").cookie(laptop))
+                .andExpect(status().isOk());
+
+        refresh(phone);
+    }
+
+    private Cookie refresh(Cookie refreshToken) throws Exception {
+        return mockMvc.perform(post("/api/auth/refresh").cookie(refreshToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getCookie("workflow-refresh-token");
+    }
+
     private Cookie loginAndGetCookie(String email, String password) throws Exception {
         MvcResult result = login(email, password);
         return result.getResponse().getCookie("workflow-token");
