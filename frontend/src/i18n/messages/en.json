@@ -297,6 +297,13 @@
       "RecallSuccess": "Recall request submitted, awaiting manager review",
       "RecallError": "Request failed, please try again",
       "RecallPending": "Recall pending review",
+      "CancelRequestButton": "Cancel request",
+      "CancelRequestConfirmTitle": "Cancel this request?",
+      "CancelRequestConfirmDesc": "The approval stops and the leave goes back to your balance. This cannot be undone; to take the leave after all, file a new request.",
+      "CancelRequestConfirm": "Yes, cancel it",
+      "CancelRequestKeep": "Keep it",
+      "CancelRequestSuccess": "Request cancelled",
+      "CancelRequestError": "Could not cancel the request. Please try again later.",
       "Cancel": "Cancel"
     }
   },

@@ -297,6 +297,13 @@
       "RecallSuccess": "銷假申請已送出，等待主管審核",
       "RecallError": "申請失敗，請稍後再試",
       "RecallPending": "銷假審核中",
+      "CancelRequestButton": "取消申請",
+      "CancelRequestConfirmTitle": "要取消這張假單嗎？",
+      "CancelRequestConfirmDesc": "取消後會停止簽核並退還額度。取消後無法復原，要請假必須重新申請。",
+      "CancelRequestConfirm": "確定取消",
+      "CancelRequestKeep": "先不要",
+      "CancelRequestSuccess": "已取消這張假單",
+      "CancelRequestError": "取消失敗，請稍後再試",
       "Cancel": "取消"
     }
   },

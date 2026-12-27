@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 import { usePathname } from "@/i18n/navigation";
@@ -35,14 +36,16 @@ import {
   type RequestTimelineLabels,
 } from "@/components/leave/request-timeline";
 import { AiReviewSection } from "./_components/ai-review-section";
+import { HTTP_STATUS } from "@/constants/app.constant";
+import type { ApiErrorResponse } from "@/types/common";
 import type { ApprovalStepType, StepStatus } from "@/types/leave";
 
 function formatDate(date: string): string {
   return new Date(date).toLocaleString();
 }
 
-function hasEnded(endTime: string): boolean {
-  return new Date(endTime).getTime() <= Date.now();
+function hasPassed(time: string): boolean {
+  return new Date(time).getTime() <= Date.now();
 }
 
 export default function RequestDetailPage() {
@@ -62,6 +65,7 @@ export default function RequestDetailPage() {
   const canViewAiReview = useAuthority(user?.permissions ?? [], ["approval.view"]);
   const [showRecallDialog, setShowRecallDialog] = useState(false);
   const [recallReason, setRecallReason] = useState("");
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["requests", requestId],
@@ -81,6 +85,25 @@ export default function RequestDetailPage() {
     },
     onError: () => {
       showErrorToast(t("RecallError"));
+    },
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: (id: number) => LeaveService.cancel(id),
+    onSuccess: () => {
+      showSuccessToast(t("CancelRequestSuccess"));
+    },
+    onError: (error) => {
+      const refusal =
+        isAxiosError<ApiErrorResponse>(error) && error.response?.status === HTTP_STATUS.BAD_REQUEST
+          ? error.response.data.message
+          : undefined;
+      showErrorToast(refusal ?? t("CancelRequestError"));
+    },
+    // 失敗時也重新載入:主管可能剛處理完這張假單。
+    onSettled: () => {
+      setShowCancelDialog(false);
+      queryClient.invalidateQueries({ queryKey: ["requests"] });
     },
   });
 
@@ -117,7 +140,9 @@ export default function RequestDetailPage() {
   }
 
   const isOwnRequest = data.applicantId === user?.employeeId;
-  const canRecall = data.status === "APPROVED" && isOwnRequest && !hasEnded(data.endTime);
+  const canRecall = data.status === "APPROVED" && isOwnRequest && !hasPassed(data.endTime);
+  // 假期開始後只能請主管退回,後端也會拒絕。
+  const canCancel = data.status === "PENDING" && isOwnRequest && !hasPassed(data.startTime);
   const isPendingRecall = data.status === "PENDING_RECALL";
 
   return (
@@ -130,6 +155,15 @@ export default function RequestDetailPage() {
         actions={
           <div className="flex items-center gap-2">
             <StatusBadge status={data.status} label={t(`StatusLabel.${data.status}`)} />
+            {canCancel && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowCancelDialog(true)}
+              >
+                {t("CancelRequestButton")}
+              </Button>
+            )}
             {canRecall && (
               <Button
                 variant="outline"
@@ -175,6 +209,31 @@ export default function RequestDetailPage() {
           labels={timelineLabels}
         />
       </Section>
+
+      <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("CancelRequestConfirmTitle")}</DialogTitle>
+            <DialogDescription>{t("CancelRequestConfirmDesc")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowCancelDialog(false)}
+              disabled={cancelMutation.isPending}
+            >
+              {t("CancelRequestKeep")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => cancelMutation.mutate(requestId)}
+              disabled={cancelMutation.isPending}
+            >
+              {t("CancelRequestConfirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={showRecallDialog}
