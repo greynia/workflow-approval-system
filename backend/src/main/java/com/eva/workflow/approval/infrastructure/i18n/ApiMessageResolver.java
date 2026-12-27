@@ -63,6 +63,7 @@ public class ApiMessageResolver {
             case "ANNUAL_LEAVE_TOO_SHORT" -> "error.leaveRequest.annualTooShort";
             case "LEAVE_NOTICE_TOO_SHORT" -> "error.leaveRequest.noticeTooShort";
             case "LATE_LEAVE_REASON_REQUIRED" -> "error.leaveRequest.lateReasonRequired";
+            case "INSUFFICIENT_LEAVE_BALANCE" -> "error.leaveRequest.insufficientBalance";
             case "UNSUPPORTED_EMPLOYEE_SCHEDULE" -> "error.leaveRequest.unsupportedEmployeeSchedule";
             case "AI review access forbidden" -> "error.aiReview.forbidden";
             case "AI review not found" -> "error.aiReview.notFound";
