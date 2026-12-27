@@ -33,8 +33,12 @@ export function DeputySearch({
   labels,
 }: DeputySearchProps) {
   const [showDropdown, setShowDropdown] = useState(false);
+  const [lastSelected, setLastSelected] = useState<EmployeeSummary>();
+  // 改日期後清單會重新載入,載入期間仍要顯示已選的人。
   const selectedEmployee =
-    selectedDeputyId != null ? employees.find((e) => e.id === selectedDeputyId) : undefined;
+    selectedDeputyId != null
+      ? [...employees, lastSelected].find((e) => e?.id === selectedDeputyId)
+      : undefined;
 
   return (
     <div className="relative">
@@ -71,6 +75,7 @@ export function DeputySearch({
                     type="button"
                     onMouseDown={(e) => {
                       e.preventDefault();
+                      setLastSelected(employee);
                       onSelect(employee.id);
                       onQueryChange("");
                       setShowDropdown(false);

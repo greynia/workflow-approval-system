@@ -85,3 +85,97 @@ describe("RequestsNewPage — form validation", () => {
     expect(screen.queryByText("Please select a start date")).not.toBeInTheDocument();
   });
 });
+
+function setDate(container: HTMLElement, index: 0 | 1, date: string) {
+  fireEvent.change(container.querySelectorAll('input[type="date"]')[index], { target: { value: date } });
+}
+
+describe("RequestsNewPage — balance hint", () => {
+  beforeEach(() => {
+    server.use(
+      http.get("/api/requests/balance", ({ request }) => {
+        const year = Number(new URL(request.url).searchParams.get("year"));
+        // Each year has its own number of hours left: 27 in 2027, 28 in 2028.
+        const remainingMinutes = (year - 2000) * 60;
+        return HttpResponse.json([{ leaveType: "SICK", quotaMinutes: 14400, usedMinutes: 0, remainingMinutes }]);
+      })
+    );
+  });
+
+  it("shows the balance of the year the leave falls in", async () => {
+    const { container } = renderWithProviders(<RequestsNewPage />);
+    fireEvent.change(screen.getByLabelText("Leave Type"), { target: { value: "SICK" } });
+    setDate(container, 0, "2027-03-01");
+    setDate(container, 1, "2027-03-02");
+
+    expect(await screen.findByText(/^2027: 27 ?h of Sick Leave left/)).toBeInTheDocument();
+    expect(screen.queryByText(/^2028/)).not.toBeInTheDocument();
+  });
+
+  it("shows both years for leave across New Year", async () => {
+    const { container } = renderWithProviders(<RequestsNewPage />);
+    fireEvent.change(screen.getByLabelText("Leave Type"), { target: { value: "SICK" } });
+    setDate(container, 0, "2027-12-30");
+    setDate(container, 1, "2028-01-04");
+
+    expect(await screen.findByText(/^2027: 27 ?h of Sick Leave left/)).toBeInTheDocument();
+    expect(await screen.findByText(/^2028: 28 ?h of Sick Leave left/)).toBeInTheDocument();
+  });
+});
+
+describe("RequestsNewPage — deputy after changing the dates", () => {
+  const [deputy] = availableDeputies;
+
+  /** The deputy is free until March 10; answers for other dates wait until release() is called. */
+  function serveDeputies() {
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get("/api/employees/available-deputies", async ({ request }) => {
+        const start = new URL(request.url).searchParams.get("startTime") ?? "";
+        if (!start.startsWith("2027-03-01")) await released;
+        return HttpResponse.json(start < "2027-03-10" ? availableDeputies : availableDeputies.slice(1));
+      })
+    );
+    return () => release();
+  }
+
+  async function chooseDeputy(container: HTMLElement) {
+    setDate(container, 0, "2027-03-01");
+    setDate(container, 1, "2027-03-20");
+    const input = await screen.findByPlaceholderText(/search/i);
+    fireEvent.focus(input);
+    fireEvent.mouseDown(await screen.findByRole("button", { name: new RegExp(deputy.name) }));
+    expect(screen.getByDisplayValue(deputy.name)).toBeInTheDocument();
+  }
+
+  const clearedToast = expect.objectContaining({ variant: "info" });
+
+  it("keeps the deputy who is free on the new dates as well", async () => {
+    const release = serveDeputies();
+    const { container } = renderWithProviders(<RequestsNewPage />);
+    await chooseDeputy(container);
+
+    setDate(container, 0, "2027-03-05");
+    expect(screen.getByDisplayValue(deputy.name)).toBeInTheDocument();
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(screen.getByDisplayValue(deputy.name)).toBeInTheDocument();
+    expect(useToastStore.getState().toasts).not.toContainEqual(clearedToast);
+  });
+
+  it("clears the deputy who is not free on the new dates", async () => {
+    const release = serveDeputies();
+    const { container } = renderWithProviders(<RequestsNewPage />);
+    await chooseDeputy(container);
+
+    setDate(container, 0, "2027-03-15");
+    release();
+
+    await waitFor(() => expect(useToastStore.getState().toasts).toContainEqual(clearedToast));
+    expect(screen.queryByDisplayValue(deputy.name)).not.toBeInTheDocument();
+  });
+});
