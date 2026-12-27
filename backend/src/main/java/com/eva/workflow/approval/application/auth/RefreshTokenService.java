@@ -69,13 +69,17 @@ public class RefreshTokenService {
         return next;
     }
 
+    /**
+     * Ends the session the token belongs to, whichever of its tokens this is: the browser may hold one
+     * that has been exchanged for another already. Sessions on other devices stay.
+     */
     @Transactional
-    public void revoke(String rawToken) {
+    public void revokeSession(String rawToken) {
         if (rawToken == null || rawToken.isBlank()) {
             return;
         }
         refreshTokenRepository.findByTokenHash(hash(rawToken))
-                .ifPresent(token -> token.revoke(now()));
+                .ifPresent(token -> revokeFamily(token.getFamilyId(), now()));
     }
 
     /** Ends every session of the employee, including access tokens that have not expired yet. */
