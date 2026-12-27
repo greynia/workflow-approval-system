@@ -147,6 +147,11 @@ cd frontend && npm install && npm run dev
 
 A request goes to the deputy first; the manager sees it once the deputy has accepted.
 
+**Holidays** — the backend imports Taiwan's public holidays for this year and the next by itself, from
+[TaiwanCalendar](https://github.com/ruyut/TaiwanCalendar). It needs access to `cdn.jsdelivr.net` and tries
+again every 6 hours if that fails. An admin can import any year with
+`POST /api/admin/holidays/import?year=2027`; requests already filed are not recalculated.
+
 ### Connecting an AI agent
 
 With the backend running, copy the settings file and set `AGENT_PASSWORD` in `agent/.env` to the

@@ -52,6 +52,13 @@ public class AdminHolidayService {
     @CacheEvict(value = CacheNames.HOLIDAY_CALENDAR, allEntries = true)
     public HolidayImportResultResponse importFromCalendar(AuthenticatedEmployee actor, int year) {
         requireAdmin(actor);
+        return importYear(year);
+    }
+
+    /** The import without a permission check, for {@link HolidayAutoImportJob}. */
+    @Transactional
+    @CacheEvict(value = CacheNames.HOLIDAY_CALENDAR, allEntries = true)
+    public HolidayImportResultResponse importYear(int year) {
         List<TaiwanCalendarApiClient.TaiwanCalendarDay> holidays = calendarApiClient.fetchHolidaysForYear(year);
 
         int imported = 0;

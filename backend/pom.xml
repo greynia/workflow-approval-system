@@ -275,6 +275,8 @@
 						<app.jwt.secret>test-only-secret-that-signs-nothing-real</app.jwt.secret>
 						<app.seed-accounts.password>password123</app.seed-accounts.password>
 						<app.ai.gemini.api-key>test-placeholder-never-called</app.ai.gemini.api-key>
+						<!-- Real holidays would change the working time that the tests expect. -->
+						<app.taiwan-calendar.auto-import>false</app.taiwan-calendar.auto-import>
 					</systemPropertyVariables>
 				</configuration>
 			</plugin>
