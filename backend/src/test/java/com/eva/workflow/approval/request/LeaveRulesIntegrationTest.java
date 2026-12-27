@@ -235,6 +235,29 @@ class LeaveRulesIntegrationTest {
     }
 
     @Test
+    void leaveBeyondTheRemainingQuotaIsRefusedWithTheReason() throws Exception {
+        Cookie employee = login("li.jianguo@example.com", "password123");
+        // The quota is 14 days. A year far ahead, so that no other test uses it.
+        LocalDate first = LocalDate.of(2040, 3, 5);
+        LocalDate second = first.plusWeeks(4);
+        create(employee, "PERSONAL", first.atTime(9, 0), first.plusDays(11).atTime(18, 0), "trip", 8)
+                .andExpect(status().isCreated());
+
+        create(employee, "PERSONAL", second.atTime(9, 0), second.plusDays(11).atTime(18, 0), "trip", 8)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("There is not enough leave left for this request"));
+        mockMvc.perform(post("/api/requests")
+                        .cookie(employee)
+                        .header("Accept-Language", "zh-TW")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type": "PERSONAL", "startTime": "%s", "endTime": "%s", "reason": "trip", "deputyId": 8}
+                                """.formatted(second.atTime(9, 0), second.plusDays(11).atTime(18, 0))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("假期餘額不足，無法送出申請"));
+    }
+
+    @Test
     void lateLeaveIsRefusedUnlessItIsSickLeaveOrExplained() throws Exception {
         Cookie employee = login("wang.zhiwei@example.com", "password123");
         LocalDate day = LocalDate.now(TAIPEI).plusDays(1).with(this::sameOrNextWeekday);
