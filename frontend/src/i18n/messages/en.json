@@ -159,6 +159,11 @@
       "NewButton": "New Request",
       "Empty": "No leave requests yet",
       "Error": "Failed to load. Please try again.",
+      "Pagination": {
+        "Previous": "Previous",
+        "Next": "Next",
+        "PageInfo": "Page {current} of {total} ({count} requests)"
+      },
       "Table": {
         "Type": "Type",
         "DateRange": "Date Range",
