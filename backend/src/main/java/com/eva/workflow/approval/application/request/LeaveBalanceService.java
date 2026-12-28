@@ -41,6 +41,7 @@ public class LeaveBalanceService {
      *   10 年以上           → 16 + (滿幾年 - 10)，最多 30 天（滿 10 年即加給第 1 天）
      *
      * 計算基準：取「year 年內最晚一次工作週年紀念日」的滿幾年。
+     * 額度在 1 月 1 日一次給足，所以同一年內先滿 6 個月、再滿 1 年的人，兩次的天數都要給（3 + 7 天）。
      * 若 hireDate 在 year 年之後（尚未滿 6 個月）則回傳 0。
      *
      * @param hireDate 入職日期
@@ -53,8 +54,7 @@ public class LeaveBalanceService {
             return 0;
         }
 
-        long completedMonthsByYearEnd = ChronoUnit.MONTHS.between(hireDate, yearEnd.plusDays(1));
-        if (completedMonthsByYearEnd < 6) {
+        if (!completesHalfYearBy(yearEnd, hireDate)) {
             return 0;
         }
 
@@ -65,7 +65,9 @@ public class LeaveBalanceService {
             return 3;
         }
         if (completedYears < 2) {
-            return 7;
+            // 下半年到職的人，今年才滿 6 個月，那 3 天還沒給過。
+            boolean halfYearGrantedLastYear = completesHalfYearBy(yearEnd.minusYears(1), hireDate);
+            return halfYearGrantedLastYear ? 7 : 3 + 7;
         }
         if (completedYears < 3) {
             return 10;
@@ -78,6 +80,10 @@ public class LeaveBalanceService {
         }
 
         return Math.min(16 + (int) (completedYears - 10), 30);
+    }
+
+    private boolean completesHalfYearBy(LocalDate yearEnd, LocalDate hireDate) {
+        return ChronoUnit.MONTHS.between(hireDate, yearEnd.plusDays(1)) >= 6;
     }
 
     private LocalDate latestAnniversaryInYear(LocalDate hireDate, int year) {

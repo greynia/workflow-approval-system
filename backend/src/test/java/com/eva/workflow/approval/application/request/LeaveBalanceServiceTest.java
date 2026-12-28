@@ -38,6 +38,24 @@ class LeaveBalanceServiceTest {
                 .isEqualTo(3);
     }
 
+    /** Six months fall in the year after the hire year, so that year brings 3 days as well as the 7 for one full year. */
+    @Test
+    void annualLeaveIncludesTheHalfYearDaysWhenTheyFallInTheNextYear() {
+        assertThat(leaveBalanceService.calculateAnnualLeaveQuotaDays(LocalDate.of(2026, 7, 2), 2027))
+                .isEqualTo(10);
+        assertThat(leaveBalanceService.calculateAnnualLeaveQuotaDays(LocalDate.of(2026, 12, 31), 2027))
+                .isEqualTo(10);
+        assertThat(leaveBalanceService.calculateAnnualLeaveQuotaDays(LocalDate.of(2026, 9, 1), 2028))
+                .isEqualTo(10);
+    }
+
+    @Test
+    void annualLeaveDoesNotGrantTheHalfYearDaysTwice() {
+        // 3 days were granted in 2026 already.
+        assertThat(leaveBalanceService.calculateAnnualLeaveQuotaDays(LocalDate.of(2026, 7, 1), 2027))
+                .isEqualTo(7);
+    }
+
     @Test
     void annualLeaveIsSevenDaysWhenCompletedYearsIsOne() {
         assertThat(leaveBalanceService.calculateAnnualLeaveQuotaDays(LocalDate.of(2025, 4, 1), 2026))
