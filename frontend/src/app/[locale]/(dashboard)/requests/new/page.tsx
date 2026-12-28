@@ -5,7 +5,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { useDebounce } from "@/lib/use-debounce";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { isAxiosError } from "axios";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import {
@@ -59,6 +59,10 @@ function FieldError({ message, t }: { message?: string; t: NewTranslations }) {
       {t(`Errors.${message}` as Parameters<NewTranslations>[0])}
     </p>
   );
+}
+
+function yearOf(dateTime: string): number {
+  return Number(dateTime.slice(0, 4));
 }
 
 export default function RequestsNewPage() {
@@ -121,27 +125,36 @@ export default function RequestsNewPage() {
     enabled: canCalculate,
   });
 
-  const { data: employees = [], isLoading: isDeputiesLoading } = useQuery({
+  const { data: employees = [], isLoading: isDeputiesLoading, isSuccess: hasDeputies } = useQuery({
     queryKey: ["employees", "available-deputies", debouncedStartTime, debouncedEndTime, debouncedDeputyQuery],
     queryFn: () => EmployeeService.getAvailableDeputies(debouncedStartTime, debouncedEndTime, debouncedDeputyQuery),
     enabled: canCalculate,
   });
 
-  const { data: balances } = useQuery({
-    queryKey: ["requests", "balance"],
-    queryFn: () => LeaveService.getBalances(),
-    enabled: !!selectedType && selectedType !== "OTHER",
+  // 跨年的假依日期分別扣兩年的額度,所以兩年都要顯示。
+  const balanceYears = canCalculate
+    ? [...new Set([yearOf(debouncedStartTime), yearOf(debouncedEndTime)])]
+    : [new Date().getFullYear()];
+  const balanceQueries = useQueries({
+    queries: balanceYears.map((year) => ({
+      queryKey: ["requests", "balance", year],
+      queryFn: () => LeaveService.getBalances(year),
+      enabled: !!selectedType && selectedType !== "OTHER",
+    })),
+  });
+  const currentBalances = balanceQueries.flatMap(({ data }, index) => {
+    const balance = data?.find((item) => item.leaveType === selectedType);
+    return balance ? [{ year: balanceYears[index], ...balance }] : [];
   });
 
-  const currentBalance = balances?.find((item) => item.leaveType === selectedType);
-
   useEffect(() => {
-    if (!canCalculate || selectedDeputyId == null) return;
+    // 清單還沒載入完時是空的,不代表代理人沒空。
+    if (!canCalculate || !hasDeputies || selectedDeputyId == null) return;
     if (employees.some((employee) => employee.id === selectedDeputyId)) return;
 
     setValue("deputyId", undefined, { shouldDirty: true });
     toast.info(t("DeputyAutoCleared"));
-  }, [employees, canCalculate, selectedDeputyId, setValue, toast, t]);
+  }, [employees, canCalculate, hasDeputies, selectedDeputyId, setValue, toast, t]);
 
   const KNOWN_ERROR_CODES = new Set([
     "DEPUTY_ON_LEAVE",
@@ -282,16 +295,17 @@ export default function RequestsNewPage() {
                 {calculationError.response.data.message}
               </p>
             ) : null}
-            {currentBalance ? (
-              <p className="text-xs text-muted-foreground">
+            {currentBalances.map((balance) => (
+              <p key={balance.year} className="text-xs text-muted-foreground">
                 {t("BalanceHint", {
+                  year: String(balance.year),
                   leaveType: t(`TypeOptions.${selectedType as "ANNUAL" | "SICK" | "PERSONAL" | "OTHER"}`),
-                  remaining: formatDurationAsHours(currentBalance.remainingMinutes),
-                  used: formatDurationAsHours(currentBalance.usedMinutes),
-                  quota: formatDurationAsHours(currentBalance.quotaMinutes),
+                  remaining: formatDurationAsHours(balance.remainingMinutes),
+                  used: formatDurationAsHours(balance.usedMinutes),
+                  quota: formatDurationAsHours(balance.quotaMinutes),
                 })}
               </p>
-            ) : null}
+            ))}
           </div>
 
           <div className="flex flex-col gap-1.5">

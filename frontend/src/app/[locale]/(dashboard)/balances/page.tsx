@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import LeaveService from "@/services/leave.service";
@@ -40,7 +40,8 @@ export default function LeaveBalancesPage() {
   const t = useTranslations("Balances");
   const tLeaveType = useTranslations("Requests.List.LeaveType");
   const formatDuration = useFormatDurationAsHours();
-  const year = useMemo(() => new Date().getFullYear(), []);
+  const [thisYear] = useState(() => new Date().getFullYear());
+  const [year, setYear] = useState(thisYear);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["requests", "balance", year],
@@ -49,7 +50,24 @@ export default function LeaveBalancesPage() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      <PageHeader title={t("Title")} description={t("Description", { year })} />
+      <PageHeader
+        title={t("Title")}
+        description={t("Description", { year })}
+        actions={
+          <select
+            aria-label={t("Year")}
+            value={year}
+            onChange={(event) => setYear(Number(event.target.value))}
+            className="h-8 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {[thisYear - 1, thisYear, thisYear + 1].map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        }
+      />
 
       {isError ? (
         <EmptyState title={t("Error")} />

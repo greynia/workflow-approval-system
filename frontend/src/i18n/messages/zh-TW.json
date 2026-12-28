@@ -217,7 +217,7 @@
       "AllDay": "套用全天 09:00-18:00",
       "Cancel": "取消",
       "Success": "請假單已送出",
-      "BalanceHint": "目前{leaveType}剩餘 {remaining}，已使用 {used} / 年度額度 {quota}",
+      "BalanceHint": "{year} 年{leaveType}剩餘 {remaining}，已使用 {used} / 年度額度 {quota}",
       "Errors": {
         "TypeRequired": "請選擇假別",
         "StartDateRequired": "請選擇起始日期",
@@ -408,6 +408,7 @@
   "Balances": {
     "Title": "我的假別餘額",
     "Description": "查看 {year} 年各假別的總額度、已使用與剩餘時數",
+    "Year": "年度",
     "Error": "載入假別餘額失敗",
     "Empty": "本年度尚無假別餘額紀錄",
     "UsageRate": "使用率",

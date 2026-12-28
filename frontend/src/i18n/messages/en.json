@@ -217,7 +217,7 @@
       "AllDay": "Apply full day 09:00-18:00",
       "Cancel": "Cancel",
       "Success": "Leave request submitted",
-      "BalanceHint": "Remaining {leaveType}: {remaining}, used {used} / annual quota {quota}",
+      "BalanceHint": "{year}: {remaining} of {leaveType} left, used {used} / annual quota {quota}",
       "Errors": {
         "TypeRequired": "Please select a leave type",
         "StartDateRequired": "Please select a start date",
@@ -408,6 +408,7 @@
   "Balances": {
     "Title": "Leave Balances",
     "Description": "View quota, used time, and remaining balance for {year}",
+    "Year": "Year",
     "Error": "Failed to load leave balances",
     "Empty": "No leave balance records for this year",
     "UsageRate": "Usage",
